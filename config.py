@@ -83,13 +83,36 @@ CODESCOPE_ALLOW_IGNORED: List[str] = [
 def _parse_roots(raw_str: str) -> List[str]:
     if not raw_str:
         return []
-    if os.pathsep in raw_str:
-        tokens = raw_str.split(os.pathsep)
-    elif "," in raw_str:
-        tokens = raw_str.split(",")
-    else:
-        tokens = [raw_str]
-    return [t.strip() for t in tokens if t.strip()]
+
+    # First split on universal/explicit delimiters ';' and ',' across all platforms
+    # so Windows-style ';' configs and comma-separated lists work everywhere.
+    parts: List[str] = []
+    for chunk in re.split(r"[;,]", raw_str):
+        chunk = chunk.strip()
+        if not chunk:
+            continue
+        if os.pathsep == ":" and ":" in chunk:
+            # Split on ':' only when it is NOT a Windows drive-letter colon (e.g. C:\foo or C:/foo)
+            start = 0
+            for idx, ch in enumerate(chunk):
+                if ch == ":":
+                    is_drive_colon = (
+                        (idx == 1 or chunk[idx - 2] == ":")
+                        and chunk[idx - 1].isalpha()
+                        and (idx + 1 == len(chunk) or chunk[idx + 1] in ("\\", "/"))
+                    )
+                    if not is_drive_colon:
+                        seg = chunk[start:idx].strip()
+                        if seg:
+                            parts.append(seg)
+                        start = idx + 1
+            tail = chunk[start:].strip()
+            if tail:
+                parts.append(tail)
+        else:
+            parts.append(chunk)
+
+    return parts
 
 
 # Project Roots & Access Control (SEC-002)

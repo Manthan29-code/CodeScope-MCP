@@ -43,6 +43,7 @@ def test_git_tools_project_path(sandbox_repo, monkeypatch):
     monkeypatch.setattr(config, "READ_ALLOWED_ROOTS", [str(sandbox_repo)])
     monkeypatch.setattr(config, "WRITE_ALLOWED_ROOTS", [str(sandbox_repo)])
     monkeypatch.setattr(config, "ENABLE_WRITE_TOOLS", True)
+    monkeypatch.setattr(config, "ENABLE_GIT_TOOLS", True)
 
     mcp = FastMCP("test_mcp")
     default_git = GitService(config.PROJECT_ROOT)
@@ -84,6 +85,7 @@ def test_git_tools_project_path(sandbox_repo, monkeypatch):
 
 def test_verify_tools_project_path(sandbox_repo, monkeypatch):
     monkeypatch.setattr(config, "READ_ALLOWED_ROOTS", [str(sandbox_repo)])
+    monkeypatch.setattr(config, "ENABLE_VERIFICATION_TOOLS", True)
 
     # Put a .codescope.toml in sandbox
     (sandbox_repo / ".codescope.toml").write_text(
@@ -115,6 +117,7 @@ def test_dangerous_tool_remembers_project_path(sandbox_repo, monkeypatch):
     monkeypatch.setattr(config, "READ_ALLOWED_ROOTS", [str(sandbox_repo)])
     monkeypatch.setattr(config, "WRITE_ALLOWED_ROOTS", [str(sandbox_repo)])
     monkeypatch.setattr(config, "ENABLE_WRITE_TOOLS", True)
+    monkeypatch.setattr(config, "ENABLE_GIT_TOOLS", True)
 
     mcp = FastMCP("test_mcp")
     default_git = GitService(config.PROJECT_ROOT)
@@ -151,6 +154,7 @@ def test_git_commit_and_push_gated(sandbox_repo, monkeypatch, tmp_path):
     monkeypatch.setattr(config, "READ_ALLOWED_ROOTS", [str(sandbox_repo)])
     monkeypatch.setattr(config, "WRITE_ALLOWED_ROOTS", [str(sandbox_repo)])
     monkeypatch.setattr(config, "ENABLE_WRITE_TOOLS", True)
+    monkeypatch.setattr(config, "ENABLE_GIT_TOOLS", True)
 
     mcp = FastMCP("test_mcp")
     default_git = GitService(config.PROJECT_ROOT)
