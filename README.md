@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="assets/codescope-logo.svg" alt="CodeScope MCP Logo" width="140" />
+</p>
+
 # 🔭 CodeScope MCP
 
 > **Intelligent, Token-Optimized Codebase Context MCP Server Built for Cloud Chat LLMs (Claude, ChatGPT, Gemini).**
