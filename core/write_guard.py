@@ -7,7 +7,7 @@ from typing import Union, Optional
 import pathspec
 
 import config
-from core.path_security import is_within
+from core.path_security import is_within, apply_default_project_path
 from core.ignore_manager import IgnoreManager
 from core.file_classifier import is_binary_file
 
@@ -70,6 +70,7 @@ def begin_write(project_path: Union[str, Path]) -> Path:
             "Write operations are disabled. Set ENABLE_WRITE_TOOLS=true in configuration or .env to enable."
         )
 
+    project_path = apply_default_project_path(project_path)
     if not project_path or not str(project_path).strip():
         raise ValueError("project_path must be a non-empty string.")
 

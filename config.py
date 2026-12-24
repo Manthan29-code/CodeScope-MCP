@@ -7,7 +7,22 @@ from dotenv import load_dotenv, dotenv_values
 SERVER_DIR: Path = Path(__file__).resolve().parent
 ENV_PATH: Path = SERVER_DIR / ".env"
 
+def _dotenv_values(path: Path) -> dict:
+    """Parsed non-empty .env values; an empty dict when the file is missing or unreadable."""
+    try:
+        if not path.is_file():
+            return {}
+        return {k: v for k, v in dotenv_values(dotenv_path=path).items() if v is not None}
+    except OSError:
+        return {}
+
+# Process environment as it was before any .env value was applied. Hot reload uses it to
+# restore a key that the .env file no longer sets.
+_PROCESS_ENV_SNAPSHOT: dict = dict(os.environ)
+
 load_dotenv(dotenv_path=ENV_PATH, override=True)
+# Keys that the current .env file sets, and therefore wrote into os.environ.
+_env_file_keys: set = set(_dotenv_values(ENV_PATH))
 try:
     _last_env_mtime: float = ENV_PATH.stat().st_mtime if ENV_PATH.is_file() else -1.0
 except OSError:
@@ -114,29 +129,28 @@ def _parse_roots(raw_str: str) -> List[str]:
 
     return parts
 
+def _select_roots(explicit_raw: str, central: List[str]) -> List[str]:
+    """
+    Root list for READ_ALLOWED_ROOTS or WRITE_ALLOWED_ROOTS. An explicit value that is not blank
+    wins. Otherwise the central ALLOWED_PROJECT_ROOTS applies. Startup and hot reload both use this.
+    """
+    if explicit_raw:
+        return _parse_roots(explicit_raw)
+    return list(central)
+
 
 # Project Roots & Access Control (SEC-002)
 _central_roots_raw = os.getenv("ALLOWED_PROJECT_ROOTS", "").strip()
 ALLOWED_PROJECT_ROOTS: List[str] = _parse_roots(_central_roots_raw)
 
 _read_roots_raw = os.getenv("READ_ALLOWED_ROOTS", "").strip()
-if _read_roots_raw:
-    READ_ALLOWED_ROOTS: List[str] = _parse_roots(_read_roots_raw)
-elif ALLOWED_PROJECT_ROOTS:
-    READ_ALLOWED_ROOTS: List[str] = list(ALLOWED_PROJECT_ROOTS)
-else:
-    READ_ALLOWED_ROOTS: List[str] = []
+READ_ALLOWED_ROOTS: List[str] = _select_roots(_read_roots_raw, ALLOWED_PROJECT_ROOTS)
 
 # Write Operations Settings (Part 3)
 ENABLE_WRITE_TOOLS: bool = os.getenv("ENABLE_WRITE_TOOLS", "false").lower() in ("true", "1", "yes")
 
 _allowed_roots_raw = os.getenv("WRITE_ALLOWED_ROOTS", "").strip()
-if _allowed_roots_raw:
-    WRITE_ALLOWED_ROOTS: List[str] = _parse_roots(_allowed_roots_raw)
-elif ALLOWED_PROJECT_ROOTS:
-    WRITE_ALLOWED_ROOTS: List[str] = list(ALLOWED_PROJECT_ROOTS)
-else:
-    WRITE_ALLOWED_ROOTS: List[str] = []
+WRITE_ALLOWED_ROOTS: List[str] = _select_roots(_allowed_roots_raw, ALLOWED_PROJECT_ROOTS)
 
 MAX_WRITE_SIZE_BYTES: int = int(os.getenv("MAX_WRITE_SIZE_BYTES", "1000000"))
 MAX_EDITS_PER_CALL: int = int(os.getenv("MAX_EDITS_PER_CALL", "50"))
@@ -177,11 +191,28 @@ VERIFY_DEFAULT_TIMEOUT_SECONDS: int = _env_int("VERIFY_DEFAULT_TIMEOUT_SECONDS",
 VERIFY_MAX_OUTPUT_CHARS: int = _env_int("VERIFY_MAX_OUTPUT_CHARS", 20000)
 
 
+def _apply_env_file_values(values: dict) -> None:
+    """
+    Makes os.environ match the .env file. Keys the file sets are written. A key the file set
+    before but no longer sets is revoked: it gets its real process-environment value back, or is
+    removed when the process never had one. Without this, a removed setting keeps its old value.
+    """
+    global _env_file_keys
+    for key in _env_file_keys - set(values):
+        if key in _PROCESS_ENV_SNAPSHOT:
+            os.environ[key] = _PROCESS_ENV_SNAPSHOT[key]
+        else:
+            os.environ.pop(key, None)
+    for key, value in values.items():
+        os.environ[key] = value
+    _env_file_keys = set(values)
+
 
 def reload_if_changed() -> bool:
     """
     Checks if .env has been modified on disk. If modified, reloads .env
-    with override=True and updates all dynamic configuration variables in memory.
+    and updates all dynamic configuration variables in memory. A key that .env no longer sets
+    (or a deleted .env file) is revoked, not left at its old value.
     Returns True if a reload occurred, False otherwise.
     Takes ~5 microseconds when file has not changed.
     """
@@ -195,35 +226,27 @@ def reload_if_changed() -> bool:
     global VERIFY_DEFAULT_TIMEOUT_SECONDS, VERIFY_MAX_OUTPUT_CHARS
 
     try:
-        if not ENV_PATH.is_file():
-            return False
-        mtime = ENV_PATH.stat().st_mtime
+        env_exists = ENV_PATH.is_file()
+        mtime = ENV_PATH.stat().st_mtime if env_exists else -1.0
     except OSError:
         return False
 
-    if mtime <= _last_env_mtime:
+    if not env_exists:
+        if not _env_file_keys:
+            # Nothing was loaded from a file, so there is nothing to revoke.
+            _last_env_mtime = -1.0
+            return False
+    elif mtime <= _last_env_mtime:
         return False
 
-    load_dotenv(dotenv_path=ENV_PATH, override=True)
+    vals = _dotenv_values(ENV_PATH)
+    _apply_env_file_values(vals)
     _last_env_mtime = mtime
 
-    vals = dotenv_values(dotenv_path=ENV_PATH)
-    for k, v in vals.items():
-        if v is not None:
-            os.environ[k] = v
-
-    # Project Roots & Access Control (SEC-002)
-    _central_roots_raw = vals.get("ALLOWED_PROJECT_ROOTS", os.getenv("ALLOWED_PROJECT_ROOTS", "")).strip()
-    ALLOWED_PROJECT_ROOTS = _parse_roots(_central_roots_raw)
-
-    if "READ_ALLOWED_ROOTS" in vals:
-        _read_roots_raw = (vals["READ_ALLOWED_ROOTS"] or "").strip()
-        READ_ALLOWED_ROOTS = _parse_roots(_read_roots_raw)
-    elif ALLOWED_PROJECT_ROOTS:
-        READ_ALLOWED_ROOTS = list(ALLOWED_PROJECT_ROOTS)
-    else:
-        _read_roots_raw = os.getenv("READ_ALLOWED_ROOTS", "").strip()
-        READ_ALLOWED_ROOTS = _parse_roots(_read_roots_raw) if _read_roots_raw else []
+    # Project Roots & Access Control (SEC-002). Read from os.environ after the sync above, with
+    # the same precedence as startup, so a blank or removed key behaves the same at both times.
+    ALLOWED_PROJECT_ROOTS = _parse_roots(os.getenv("ALLOWED_PROJECT_ROOTS", "").strip())
+    READ_ALLOWED_ROOTS = _select_roots(os.getenv("READ_ALLOWED_ROOTS", "").strip(), ALLOWED_PROJECT_ROOTS)
 
     # Write Operations Settings
     if "ENABLE_WRITE_TOOLS" in vals:
@@ -231,14 +254,7 @@ def reload_if_changed() -> bool:
     else:
         ENABLE_WRITE_TOOLS = os.getenv("ENABLE_WRITE_TOOLS", "false").lower() in ("true", "1", "yes")
 
-    if "WRITE_ALLOWED_ROOTS" in vals:
-        _allowed_roots_raw = (vals["WRITE_ALLOWED_ROOTS"] or "").strip()
-        WRITE_ALLOWED_ROOTS = _parse_roots(_allowed_roots_raw)
-    elif ALLOWED_PROJECT_ROOTS:
-        WRITE_ALLOWED_ROOTS = list(ALLOWED_PROJECT_ROOTS)
-    else:
-        _allowed_roots_raw = os.getenv("WRITE_ALLOWED_ROOTS", "").strip()
-        WRITE_ALLOWED_ROOTS = _parse_roots(_allowed_roots_raw) if _allowed_roots_raw else []
+    WRITE_ALLOWED_ROOTS = _select_roots(os.getenv("WRITE_ALLOWED_ROOTS", "").strip(), ALLOWED_PROJECT_ROOTS)
 
     _allow_ignored_raw = os.getenv("CODESCOPE_ALLOW_IGNORED", "").strip()
     CODESCOPE_ALLOW_IGNORED = [

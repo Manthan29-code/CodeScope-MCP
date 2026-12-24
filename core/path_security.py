@@ -34,6 +34,20 @@ class ReadRootNotAllowedError(PermissionError, ValueError):
     pass
 
 
+def apply_default_project_path(project_path: Union[str, Path, None]) -> Union[str, Path, None]:
+    """
+    Maps an empty, omitted or current-directory ('.') project_path to config.DEFAULT_PROJECT_PATH.
+    Every tool that takes project_path goes through this, so '.' means the same root in read,
+    write, verify and git tools, and never the server process's working directory.
+    Other values are returned unchanged. The caller still checks the result against the allowed
+    roots, so this does not widen access.
+    """
+    raw = "" if project_path is None else str(project_path).strip()
+    if raw in ("", ".", "./") and config.DEFAULT_PROJECT_PATH:
+        return config.DEFAULT_PROJECT_PATH
+    return project_path
+
+
 def verify_read_root(root: Union[str, Path]) -> Path:
     """
     Validates that root is an approved directory within config.READ_ALLOWED_ROOTS,
@@ -44,6 +58,7 @@ def verify_read_root(root: Union[str, Path]) -> Path:
         ReadRootNotAllowedError: If root is a filesystem/drive root or not within READ_ALLOWED_ROOTS.
     """
     config.reload_if_changed()
+    root = apply_default_project_path(root)
     if not root or not str(root).strip():
         raise ValueError("project_path must be a non-empty string.")
 
