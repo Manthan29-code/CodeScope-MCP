@@ -25,6 +25,7 @@ class ListDirectoryOutput(BaseModel):
     tree: TreeNode = Field(..., description="Root tree node containing directory structure")
     total_files: int = Field(..., description="Total count of files listed")
     total_directories: int = Field(..., description="Total count of directories listed")
+    truncated: bool = Field(False, description="True if the tree was cut short at the node cap; some entries are not listed")
 
 
 class FileMetadataInput(BaseModel):
@@ -91,6 +92,8 @@ class SearchFilesOutput(BaseModel):
     matches: List[SearchMatch] = Field(..., description="Matching search hits")
     total_matches: int = Field(..., description="Count of matches returned in this page")
     has_more: bool = Field(..., description="True if more matches exist beyond current offset/max_results")
+    partial: bool = Field(False, description="True if the content scan was cut short by regex timeouts or the time budget; results may be incomplete")
+    timed_out_files: List[str] = Field(default_factory=list, description="Relative paths of files skipped because their regex search timed out")
 
 
 # ==========================================
@@ -212,4 +215,3 @@ class ReplaceInFilesOutput(BaseModel):
     skipped: List[dict] = Field(default_factory=list, description="List of skipped files with reasons (e.g. binary, protected, changed)")
     partial: bool = Field(False, description="True if operation stopped mid-way due to an error")
     error: Optional[str] = Field(None, description="Error message if operation encountered a fatal error or mismatch")
-
