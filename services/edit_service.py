@@ -54,6 +54,12 @@ def edit_one(
             f"Refusing edit to prevent corruption. Normalize line endings first."
         )
 
+    if style.lossy:
+        raise write_guard.WriteError(
+            f"File '{rel_posix}' is not valid {style.encoding} text. "
+            f"Refusing edit: saving it would replace undecodable bytes with U+FFFD."
+        )
+
     if not edits:
         raise ValueError("edits list cannot be empty.")
 

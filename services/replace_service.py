@@ -37,6 +37,8 @@ def replace_in_files(
     if not file_pattern:
         raise ValueError("The 'file_pattern' parameter is required (e.g. '*.py' or '*.ts').")
 
+    write_guard.ensure_text_content(replace)
+
     # 2. Compile pattern and safety checks
     pattern = regex_utils.compile_pattern(find, regex_mode=regex, case_sensitive=case_sensitive)
     if regex_utils.matches_empty(pattern):
@@ -81,6 +83,10 @@ def replace_in_files(
 
         if style.mixed_newlines:
             skipped.append({"file_path": rel_posix, "reason": "mixed line endings"})
+            continue
+
+        if style.lossy:
+            skipped.append({"file_path": rel_posix, "reason": "not valid text in detected encoding"})
             continue
 
         old_text = style.text

@@ -1,6 +1,22 @@
 import difflib
-from typing import Tuple
+from typing import List, Tuple
 import config
+
+
+NO_NEWLINE_MARKER = "\\ No newline at end of file"
+
+
+def _split_lines(text: str) -> List[str]:
+    """
+    Splits text on '\\n' and keeps each terminator, so a missing final newline stays
+    visible to difflib. '\\r\\n' and lone '\\r' are normalised to '\\n' first.
+    """
+    text = text.replace("\r\n", "\n").replace("\r", "\n")
+    parts = text.split("\n")
+    lines = [part + "\n" for part in parts[:-1]]
+    if parts[-1]:
+        lines.append(parts[-1])
+    return lines
 
 
 def unified_diff(
@@ -11,26 +27,31 @@ def unified_diff(
 ) -> str:
     """
     Generates a unified diff between old_text and new_text with POSIX file labels.
-    Returns empty string if identical.
+    Returns empty string if identical. Trailing-newline-only changes are shown,
+    with a "No newline at end of file" marker.
     Truncates output if longer than config.MAX_DIFF_CHARS.
     """
     if old_text == new_text:
         return ""
 
     rel_posix = rel_path.replace("\\", "/").lstrip("/")
-    old_lines = old_text.splitlines()
-    new_lines = new_text.splitlines()
+    old_lines = _split_lines(old_text)
+    new_lines = _split_lines(new_text)
 
-    diff_lines = list(
-        difflib.unified_diff(
-            old_lines,
-            new_lines,
-            fromfile=f"a/{rel_posix}",
-            tofile=f"b/{rel_posix}",
-            lineterm="",
-            n=context_lines
-        )
-    )
+    diff_lines = []
+    for line in difflib.unified_diff(
+        old_lines,
+        new_lines,
+        fromfile=f"a/{rel_posix}",
+        tofile=f"b/{rel_posix}",
+        lineterm="\n",
+        n=context_lines
+    ):
+        if line.endswith("\n"):
+            diff_lines.append(line[:-1])
+        else:
+            diff_lines.append(line)
+            diff_lines.append(NO_NEWLINE_MARKER)
 
     full_diff = "\n".join(diff_lines)
     max_chars = config.MAX_DIFF_CHARS
@@ -64,15 +85,18 @@ def count_changed_lines(old_text: str, new_text: str) -> Tuple[int, int]:
     Counts added and removed lines between old_text and new_text.
     Returns (added_count, removed_count).
     """
-    old_lines = old_text.splitlines()
-    new_lines = new_text.splitlines()
+    old_lines = _split_lines(old_text)
+    new_lines = _split_lines(new_text)
 
+    diff = list(difflib.unified_diff(old_lines, new_lines, lineterm=""))
+    # The first two lines are always the '---' and '+++' headers. Skip them by position,
+    # so content lines that begin with '--' or '++' are still counted.
     added = 0
     removed = 0
-    for line in difflib.unified_diff(old_lines, new_lines, lineterm=""):
-        if line.startswith("+") and not line.startswith("+++"):
+    for line in diff[2:]:
+        if line.startswith("+"):
             added += 1
-        elif line.startswith("-") and not line.startswith("---"):
+        elif line.startswith("-"):
             removed += 1
 
     return added, removed
