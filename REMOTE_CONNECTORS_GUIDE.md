@@ -103,7 +103,7 @@ Official documentation: [Anthropic — Remote MCP connectors](https://support.an
    - **Authentication**: Leave as **None / No authentication** (do not provide auth headers).
    - Click **Add** to validate and save the connector.
 4. **Connect and Enable Tools**:
-   - Complete any on-screen confirmation checks. Claude will query the `/mcp` endpoint and auto-discover all available CodeScope tools (`list_directory_tree`, `read_file`, `search_files_by_content`, `apply_diff_patch`, etc.).
+   - Complete any on-screen confirmation checks. Claude will query the `/mcp` endpoint and auto-discover all available CodeScope tools (`list_directory_tree`, `read_file`, `search_files`, `edit_file`, etc.).
    - Start a new chat, open the **Search and tools** panel (or attachments/tools toggle), ensure **CodeScope MCP** is enabled, and select the tools you want Claude to utilize.
 
 ---
@@ -198,7 +198,7 @@ Use CodeScope to list the directory tree for project_path="." with max_depth=2.
 ### Phase 2: Targeted Search
 Find relevant code snippets using content search or regex:
 ```text
-Search for the pattern "def get_db" across Python files using search_files_by_content.
+Search for the pattern "def get_db" across Python files using search_files.
 ```
 
 ### Phase 3: Paginated Reading
@@ -210,7 +210,7 @@ Read lines 1 to 60 of services/database.py using read_file with offset=1 and lim
 ### Phase 4: Precision Editing (If Write Tools Enabled)
 Provide structured edits without rewriting entire files:
 ```text
-Use apply_diff_patch or apply_single_edit to update the timeout parameter in config.py.
+Use edit_file to update the timeout parameter in config.py.
 ```
 
 ---
@@ -232,7 +232,7 @@ RULES:
 > [!TIP]
 > **Customizing This Rule:**
 > You can freely modify or adapt these rules to suit your specific workflow:
-> - **Want the AI to ask before running tests or builds?** Add verification tools (`verify_run`, `verify_check`) to Rule 2.
+> - **Want the AI to ask before running tests or builds?** Add verification tools (`run_check`, `run_all_checks`) to Rule 2.
 > - **Want certain tools to run automatically without asking?** Move any modifying tools (e.g. `git_branch_create`) into Rule 4.
 > - **Want strict approval for sensitive file reads or searches?** Remove them from Rule 4 and add them to Rule 2.
 

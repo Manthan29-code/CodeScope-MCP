@@ -37,7 +37,7 @@ This backend does not define application REST routes or controllers. Its public 
 
 ### Write Tools
 
-Write tools are registered only when `ENABLE_WRITE_TOOLS` is enabled.
+The server always lists the write tools. `ENABLE_WRITE_TOOLS` controls whether calls succeed; when it is `false`, write tool calls are refused at runtime.
 
 | Tool | Purpose | Main inputs | Result |
 | --- | --- | --- | --- |
@@ -50,7 +50,7 @@ Write tools are registered only when `ENABLE_WRITE_TOOLS` is enabled.
 
 ### Git Tools
 
-Git tools are registered when `ENABLE_GIT_TOOLS=true`. Low-write and dangerous tools also require `ENABLE_WRITE_TOOLS=true`.
+The server always lists the Git tools. Calls are refused at runtime unless `ENABLE_GIT_TOOLS=true`. Low-write and dangerous tools also require `ENABLE_WRITE_TOOLS=true`.
 
 | Tool | Risk Tier | Purpose | Inputs | Approval Required |
 | --- | --- | --- | --- | --- |
@@ -64,13 +64,13 @@ Git tools are registered when `ENABLE_GIT_TOOLS=true`. Low-write and dangerous t
 | `git_merge` | DANGEROUS | Merge branch into current (auto-abort on conflict) | Branch | Yes (preview + elicit/code) |
 | `git_revert` | DANGEROUS | Revert a commit (creates undo commit) | Commit SHA | Yes (preview + elicit/code) |
 | `git_restore` | DANGEROUS | Discard uncommitted changes in paths (backup ref created) | Paths | Yes (preview + elicit/code) |
-| `git_commit` | DANGEROUS | Stage non-protected changes and create commit (author-signed) | Message, paths | Yes (preview + elicit/code) |
+| `git_commit` | DANGEROUS | Stage non-protected changes and create commit (uses configured Git identity; not signed by CodeScope) | Message, paths | Yes (preview + elicit/code) |
 | `git_push` | DANGEROUS | Push branch commits to remote repository (e.g. GitHub) | Remote, branch, set_upstream | Yes (preview + elicit/code) |
 | `confirm_action` | DANGEROUS | Execute previewed action with console approval code | action_id, approval_code | Yes |
 
 ### Automated Verification Tools
 
-Verification tools are registered when `ENABLE_VERIFICATION_TOOLS=true`. The model can only execute named checks, never arbitrary shell commands.
+The server always lists the verification tools. Calls are refused at runtime unless `ENABLE_VERIFICATION_TOOLS=true`. The model can only execute named checks, never arbitrary shell commands.
 
 | Tool | Risk Tier | Purpose | Inputs |
 | --- | --- | --- | --- |
@@ -261,7 +261,7 @@ Important protections include:
 - Project-root containment and traversal prevention.
 - Optional symlink rejection.
 - `READ_ALLOWED_ROOTS` and `WRITE_ALLOWED_ROOTS` (or centralized `ALLOWED_PROJECT_ROOTS`) allowlisting.
-- Protected path patterns for `.git`, `.env`, keys, and certificates.
+- Protected path patterns for `.git`, `.env`, and keys.
 - `.gitignore` and default-ignore filtering.
 - File-size and regex-complexity limits.
 - Binary-file refusal for text operations.
