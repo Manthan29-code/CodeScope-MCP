@@ -1,4 +1,5 @@
 from pathlib import Path
+from typing import Optional
 
 # Common programming language extension mapping
 EXTENSION_TO_LANGUAGE = {
@@ -62,6 +63,23 @@ def is_binary_file(file_path: Path, sample_size: int = 8192) -> bool:
             return False
     except Exception:
         return True
+
+
+def utf16_bom_encoding(file_path: Path) -> Optional[str]:
+    """
+    Returns "utf-16" if the file starts with a UTF-16 byte order mark (either endianness),
+    otherwise None. Such files contain NUL bytes by design and are text, not binary.
+    """
+    if not file_path.is_file():
+        return None
+    try:
+        with open(file_path, "rb") as f:
+            head = f.read(2)
+    except OSError:
+        return None
+    if head in (b"\xff\xfe", b"\xfe\xff"):
+        return "utf-16"
+    return None
 
 
 def guess_language(file_path: Path) -> str:

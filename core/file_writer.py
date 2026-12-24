@@ -17,6 +17,9 @@ class TextFile:
     trailing_newline: bool
     mixed_newlines: bool
     raw_hash: str
+    # True when the bytes could not be decoded and re-encoded exactly (U+FFFD substitution).
+    # Writers must refuse to save such a file back, or they would overwrite original bytes.
+    lossy: bool = False
 
 
 def sha256_bytes(data: bytes) -> str:
@@ -29,9 +32,11 @@ def read_text_with_style(path: Path) -> TextFile:
     Reads a file preserving style metadata: encoding, BOM, newline style,
     trailing newline, and mixed newline indicators.
     Normalizes text to standard '\\n' in the returned TextFile.text.
+    If the bytes are not valid in the detected encoding, TextFile.lossy is set.
     """
     raw_bytes = path.read_bytes()
     raw_hash = sha256_bytes(raw_bytes)
+    lossy = False
 
     # Detect UTF-8 BOM
     if raw_bytes.startswith(b"\xef\xbb\xbf"):
@@ -47,7 +52,15 @@ def read_text_with_style(path: Path) -> TextFile:
         except UnicodeDecodeError:
             detected = chardet.detect(raw_bytes)
             encoding = detected.get("encoding") or "utf-8"
-            decoded_text = raw_bytes.decode(encoding, errors="replace")
+            try:
+                decoded_text = raw_bytes.decode(encoding)
+                reencoded = decoded_text.encode(encoding)
+            except UnicodeError:
+                decoded_text = raw_bytes.decode(encoding, errors="replace")
+                lossy = True
+            else:
+                # Strict decode is not enough: the codec must also reproduce the exact bytes.
+                lossy = reencoded != raw_bytes
 
     # Detect newline style
     crlf_count = decoded_text.count("\r\n")
@@ -83,7 +96,8 @@ def read_text_with_style(path: Path) -> TextFile:
         newline=newline,
         trailing_newline=trailing_newline,
         mixed_newlines=mixed_newlines,
-        raw_hash=raw_hash
+        raw_hash=raw_hash,
+        lossy=lossy
     )
 
 

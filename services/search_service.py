@@ -4,7 +4,7 @@ from typing import List, Optional, Iterator
 import config
 from core.path_security import resolve_and_verify, is_within
 from core.ignore_manager import IgnoreManager
-from core.file_classifier import is_binary_file
+from core.file_classifier import is_binary_file, utf16_bom_encoding
 from core.regex_utils import compile_pattern, safe_search, PatternError
 from models.schemas import SearchMatch, SearchFilesOutput
 
@@ -105,12 +105,14 @@ def search(
             try:
                 if fpath.stat().st_size > config.MAX_FILE_SIZE_BYTES:
                     continue
-                if is_binary_file(fpath):
+                # BOM-marked UTF-16 is text: decode it with its BOM instead of skipping it as binary.
+                bom_encoding = utf16_bom_encoding(fpath)
+                if bom_encoding is None and is_binary_file(fpath):
                     continue
 
                 rel_str = str(fpath.relative_to(root_path)).replace("\\", "/")
 
-                with open(fpath, "r", encoding="utf-8", errors="replace") as f:
+                with open(fpath, "r", encoding=bom_encoding or "utf-8", errors="replace") as f:
                     for line_idx, line in enumerate(f, start=1):
                         if safe_search(pattern, line):
                             snippet_text = line.strip()
