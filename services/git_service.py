@@ -17,6 +17,11 @@ from utils.process_runner import RunResult, base_env, run_command, truncate_midd
 
 MIN_GIT = (2, 23)   # git switch / git restore
 
+# One write lock per resolved repository root. Every GitService for the same root shares it,
+# even when the caller creates a fresh service instance per call.
+_REPO_WRITE_LOCKS: Dict[str, asyncio.Lock] = {}
+_FULL_SHA = re.compile(r"[0-9a-f]{40,64}")
+
 
 class GitError(RuntimeError):
     pass
@@ -79,13 +84,14 @@ class GitService:
         self.max_diff_lines = max_diff_lines
         self.block_ignored = block_ignored
         self._checked = False
-        self._write_lock: Optional[asyncio.Lock] = None
 
     # ------------------------------------------------------------------ plumbing
     def _lock(self) -> asyncio.Lock:
-        if self._write_lock is None:
-            self._write_lock = asyncio.Lock()
-        return self._write_lock
+        key = str(self.root)
+        lock = _REPO_WRITE_LOCKS.get(key)
+        if lock is None:
+            lock = _REPO_WRITE_LOCKS[key] = asyncio.Lock()
+        return lock
 
     def _fail(self, args: Sequence[str], res: RunResult) -> GitError:
         sub = next((a for a in args if not a.startswith("-") and "=" not in a), "")
@@ -219,7 +225,10 @@ class GitService:
 
     async def log(self, limit: int = 20, path: Optional[str] = None, rev: Optional[str] = None) -> List[CommitInfo]:
         limit = max(1, min(int(limit), 200))
-        args = ["log", f"-n{limit}", "--no-color", "--format=%H%x1f%an%x1f%aI%x1f%s%x1e"]
+        # -z ends each record with NUL. Git cannot store NUL in commit text, so no subject or
+        # author name can forge a record boundary. Fields are separated by 0x1f and the subject
+        # is last, so any 0x1f inside the subject stays in the subject.
+        args = ["log", f"-n{limit}", "-z", "--no-color", "--format=%H%x1f%an%x1f%aI%x1f%s"]
         if rev:
             args.append(await self.resolve_commit(rev))
         if path:
@@ -230,11 +239,15 @@ class GitService:
                 return []
             raise self._fail(args, res)
         commits: List[CommitInfo] = []
-        for rec in res.stdout.split("\x1e"):
+        for rec in res.stdout.split("\0"):
             rec = rec.strip("\n")
-            if rec:
-                sha, author, date, subject = rec.split("\x1f", 3)
-                commits.append(CommitInfo(sha=sha, author=author, date=date, subject=subject))
+            if not rec:
+                continue
+            fields = rec.split("\x1f", 3)
+            if len(fields) != 4 or not _FULL_SHA.fullmatch(fields[0]):
+                raise GitError("git log returned a record that could not be parsed")
+            sha, author, date, subject = fields
+            commits.append(CommitInfo(sha=sha, author=author, date=date, subject=subject))
         return commits
 
     async def show(self, rev: str = "HEAD", max_lines: Optional[int] = None) -> DiffResult:
