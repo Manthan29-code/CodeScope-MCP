@@ -9,13 +9,40 @@ from models.schemas import DeleteFileOutput, MoveFileOutput, CopyFileOutput
 from utils.logger import logger
 
 
+def _entry_path(root: Path, file_path: str, resolved: Path) -> Path:
+    """
+    Returns the directory entry that delete or move should act on.
+
+    resolve_and_verify() follows symlinks, so `resolved` is the link's target when the
+    caller names a symlink. For a symlink this helper returns the link entry itself:
+    its real parent directory (verified to sit inside root) joined with the link's own
+    name. For anything else it returns `resolved` unchanged.
+    """
+    rel_clean = file_path.strip().replace("\\", "/").lstrip("/")
+    lexical = root / rel_clean
+    if not lexical.is_symlink():
+        return resolved
+    if rel_clean.endswith("/"):
+        raise ValueError(
+            f"'{file_path}' names a symbolic link with a trailing slash; pass the link name without it."
+        )
+    parent = lexical.parent.resolve()
+    if not path_security.is_within(root, parent):
+        raise ValueError(
+            f"Security Error: Access denied. Path '{file_path}' escapes project root '{root}'."
+        )
+    return parent / lexical.name
+
+
 def delete_one(project_path: str, file_path: str) -> DeleteFileOutput:
     """
     Deletes a single file from the project directory.
     Validates permissions, path containment, and protection rules.
+    When the path is a symbolic link, the link itself is removed and its target is left in place.
     """
     root = write_guard.begin_write(project_path)
-    target = path_security.resolve_and_verify(str(root), file_path, check_read_roots=False)
+    resolved = path_security.resolve_and_verify(str(root), file_path, check_read_roots=False)
+    target = _entry_path(root, file_path, resolved)
 
     if target.is_dir():
         raise ValueError(f"Directories are not supported; delete_file operates on single files only: '{file_path}'")
@@ -23,7 +50,8 @@ def delete_one(project_path: str, file_path: str) -> DeleteFileOutput:
     write_guard.ensure_not_protected(root, target)
     write_guard.ensure_not_ignored(root, target)
 
-    size_bytes = target.stat().st_size
+    # A removed link carries no file content, so report 0 bytes instead of the target's size.
+    size_bytes = 0 if target.is_symlink() else target.stat().st_size
     rel_posix = target.relative_to(root).as_posix()
 
     os.remove(target)
@@ -46,9 +74,11 @@ def move_one(
     """
     Moves or renames a single file within the project directory.
     Validates containment, protected rules, and prevents unintended overwrites.
+    When the source is a symbolic link, the link itself is moved and its target is left in place.
     """
     root = write_guard.begin_write(project_path)
-    src_target = path_security.resolve_and_verify(str(root), source_path, check_read_roots=False)
+    resolved_src = path_security.resolve_and_verify(str(root), source_path, check_read_roots=False)
+    src_target = _entry_path(root, source_path, resolved_src)
 
     if src_target.is_dir():
         raise ValueError(f"Directories are not supported; move_file operates on single files only: '{source_path}'")
@@ -66,11 +96,18 @@ def move_one(
     if src_rel == dst_rel:
         raise ValueError(f"Source and destination paths are identical: '{src_rel}'")
 
+    # A destination name that is itself a link (even a dangling one) must not be written through.
+    if (root / dst_rel).is_symlink():
+        raise FileExistsError(
+            f"Destination '{dst_rel}' is a symbolic link. move_file does not overwrite existing entries."
+        )
+
     if dst_target.exists():
         # Allow case-only rename on case-insensitive filesystems if pointing to the exact same file
         is_same_file = False
         try:
-            is_same_file = src_target.samefile(dst_target)
+            # A link's own identity never matches its target's, so a link is never treated as the same file.
+            is_same_file = (not src_target.is_symlink()) and src_target.samefile(dst_target)
         except Exception:
             pass
 

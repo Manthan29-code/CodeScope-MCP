@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import functools
 import inspect
+import reprlib
 import traceback
 from typing import Any, Callable, Dict, Optional
 
@@ -132,20 +133,43 @@ _EXPECTED_ERROR_NAMES = {
 }
 
 
+# Per-value and whole-summary bounds for arguments written to the server log.
+_LOG_ARG_CHARS = 100
+_LOG_ARGS_TOTAL_CHARS = 1000
+_log_repr = reprlib.Repr()
+_log_repr.maxstring = _LOG_ARG_CHARS
+_log_repr.maxother = _LOG_ARG_CHARS
+
+
+def _truncate(text: str, limit: int) -> str:
+    return text[:limit] + "..." if len(text) > limit else text
+
+
+def _sanitize_log_args(kwargs: dict) -> str:
+    """Render tool arguments for the log with every value and the whole summary bounded."""
+    safe: Dict[str, Any] = {}
+    for k, v in kwargs.items():
+        if isinstance(v, str):
+            safe[k] = _truncate(v, _LOG_ARG_CHARS)
+        else:
+            # reprlib bounds the work done for large lists and dicts, not just the output length.
+            safe[k] = _truncate(_log_repr.repr(v), _LOG_ARG_CHARS)
+    return _truncate(str(safe), _LOG_ARGS_TOTAL_CHARS)
+
+
 def _log_tool_exception(name: str, exc: Exception, kwargs: dict) -> None:
     exc_type = type(exc).__name__
     is_expected = exc_type in _EXPECTED_ERROR_NAMES or isinstance(
         exc, (ValueError, PermissionError, FileNotFoundError, FileExistsError)
     )
-    # Sanitize arguments: truncate long strings or remove sensitive keys if any
-    safe_kwargs = {k: (str(v)[:100] + "..." if isinstance(v, str) and len(v) > 100 else v) for k, v in kwargs.items()}
+    safe_args = _sanitize_log_args(kwargs)
 
     if is_expected:
-        logger.warning(f"Tool '{name}' rejected request: [{exc_type}] {exc} (Args: {safe_kwargs})")
+        logger.warning(f"Tool '{name}' rejected request: [{exc_type}] {exc} (Args: {safe_args})")
     else:
         logger.error(
             f"Tool '{name}' unexpected failure: [{exc_type}] {exc}\n"
-            f"  Arguments: {safe_kwargs}\n"
+            f"  Arguments: {safe_args}\n"
             f"  Traceback:\n{traceback.format_exc()}"
         )
 
