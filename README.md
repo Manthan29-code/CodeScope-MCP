@@ -170,7 +170,7 @@ Provides safe Git version control operations directly over MCP:
   - `git_merge`: Merge a branch into the current branch (automatically aborts and rolls back cleanly on merge conflicts).
   - `git_revert`: Revert a specific commit by creating an inverse commit.
   - `git_restore`: Discard uncommitted modifications in specified files, resetting them to HEAD.
-  - `git_commit`: Stage changes and create a permanent git commit in the repository. Preserves Human-in-the-Loop Git Integrity: signs commits under your author identity (`user.name`, `user.email`), automatically filters out protected paths (`.env`, keys), and prevents intermediate dirty micro-commits while the AI iterates.
+  - `git_commit`: Stage changes and create a permanent git commit in the repository. Preserves Human-in-the-Loop Git Integrity: commits under the repository's configured Git identity (`user.name`, `user.email`). Any of those values that Git does not have configured falls back to `CodeScope` / `codescope@localhost`. CodeScope does not sign commits itself; signing follows your Git configuration (for example `commit.gpgsign`). It also automatically filters out protected paths (`.env`, keys), and prevents intermediate dirty micro-commits while the AI iterates.
   - `git_push`: Publish commits from the active branch to a remote repository (e.g. GitHub) using safe, non-force push. Shows outgoing commit preview prior to authorization.
   - **Recovery Protection**: Dangerous operations save an emergency recovery ref under `refs/codescope/backup/` prior to execution.
   - **Confirmation Gate**: Layer 2 client elicitation (`ctx.elicit()`) or Layer 3 out-of-band console approval code via `confirm_action(action_id, approval_code)`.
@@ -668,7 +668,7 @@ timeout = 300
 > [!IMPORTANT]
 > **Can the LLM create `.codescope.toml` directly using `write_file`?**
 > **No.** By design, `.codescope.toml` is a protected path. If Claude or ChatGPT calls `write_file(file_path=".codescope.toml", ...)`, CodeScope returns:
-> `ProtectedPathError: '.codescope.toml' is protected and cannot be modified through CodeScope`.
+> `Access denied: path '.codescope.toml' is protected by safety rules.`
 >
 > **How to do it instead**:
 > - **Option 1 (Recommended - Chat Generation)**: Instruct the LLM to inspect your repo and output the formatted TOML in chat so you can save it.

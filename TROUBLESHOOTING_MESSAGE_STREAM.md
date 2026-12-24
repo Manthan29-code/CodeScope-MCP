@@ -51,7 +51,7 @@ RULES:
 > [!TIP]
 > **Customizing This Prompt:**
 > You can freely modify or adapt these rules to suit your specific workflow:
-> - **Want the AI to ask before running tests or builds?** Add verification tools (`verify_run`, `verify_check`) to Rule 2.
+> - **Want the AI to ask before running tests or builds?** Add verification tools (`run_check`, `run_all_checks`) to Rule 2.
 > - **Want certain tools to run automatically without asking?** Move any modifying tools (e.g. `git_branch_create`) into Rule 4.
 > - **Want strict approval for sensitive file reads or searches?** Remove them from Rule 4 and add them to Rule 2.
 
