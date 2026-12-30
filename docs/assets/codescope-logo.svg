@@ -1,0 +1,90 @@
+<svg width="512" height="512" viewBox="0 0 512 512" fill="none" xmlns="http://www.w3.org/2000/svg">
+<style>
+  #Scope-Arc-Cyan, #Scope-Arc-Indigo {
+    transform-origin: 256px 256px;
+    animation: scope-spin 16s linear infinite;
+  }
+  #Inner-Orbit-Arc {
+    transform-origin: 256px 256px;
+    animation: scope-counter-spin 10s linear infinite;
+  }
+  #LLM-Sparkle {
+    transform-origin: 370.55px 141.45px;
+    animation: sparkle-pulse 2.8s ease-in-out infinite;
+  }
+  #Code-Bracket-Left {
+    animation: bracket-left 3s ease-in-out infinite;
+  }
+  #Code-Bracket-Right {
+    animation: bracket-right 3s ease-in-out infinite;
+  }
+  #Code-Slash {
+    animation: slash-pulse 3s ease-in-out infinite;
+  }
+  #Code-Line-1 {
+    animation: scan-line 2.4s ease-in-out infinite 0s;
+  }
+  #Code-Line-1-Accent {
+    animation: scan-line 2.4s ease-in-out infinite 0.25s;
+  }
+  #Code-Line-2 {
+    animation: scan-line 2.4s ease-in-out infinite 0.5s;
+  }
+  #Code-Line-3 {
+    animation: scan-line 2.4s ease-in-out infinite 0.75s;
+  }
+
+  @keyframes scope-spin {
+    from { transform: rotate(0deg); }
+    to { transform: rotate(360deg); }
+  }
+  @keyframes scope-counter-spin {
+    from { transform: rotate(0deg); }
+    to { transform: rotate(-360deg); }
+  }
+  @keyframes sparkle-pulse {
+    0%, 100% { transform: scale(1); opacity: 0.9; }
+    50% { transform: scale(1.16); opacity: 1; }
+  }
+  @keyframes bracket-left {
+    0%, 100% { transform: translateX(0px); }
+    50% { transform: translateX(-6px); }
+  }
+  @keyframes bracket-right {
+    0%, 100% { transform: translateX(0px); }
+    50% { transform: translateX(6px); }
+  }
+  @keyframes slash-pulse {
+    0%, 100% { opacity: 0.85; }
+    50% { opacity: 1; }
+  }
+  @keyframes scan-line {
+    0%, 100% { opacity: 0.4; }
+    45% { opacity: 1; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    * { animation: none !important; }
+  }
+</style>
+<g id="CodeScope-Logo-AppIcon">
+<rect id="Logo-Background" x="4" y="4" width="504" height="504" rx="110" fill="#0B1120" stroke-width="4" stroke="#1E293B"/>
+<g id="Scope-Ring-Group">
+<path id="Scope-Arc-Cyan" d="M163.08 123.3C227.48 78.2 314.96 85.86 370.55 141.45C426.14 197.04 433.8 284.52 388.7 348.92" stroke-width="16" stroke-linecap="round" stroke-linejoin="round" stroke="#38BDF8"/>
+<path id="Scope-Arc-Indigo" d="M348.92 388.7C284.52 433.8 197.04 426.14 141.45 370.55C85.86 314.96 78.2 227.48 123.3 163.08" stroke-width="16" stroke-linecap="round" stroke-linejoin="round" stroke="#818CF8"/>
+<path id="Inner-Orbit-Arc" d="M146.23 179.14C188.68 118.52 272.24 103.79 332.86 146.23" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" stroke="#22D3EE" stroke-opacity="0.55"/>
+</g>
+<path id="LLM-Sparkle" d="M370.55 107.45C370.55 130.12 381.88 141.45 404.55 141.45C381.88 141.45 370.55 152.78 370.55 175.45C370.55 152.78 359.22 141.45 336.55 141.45C359.22 141.45 370.55 130.12 370.55 107.45Z" fill="#38BDF8" stroke-width="6" stroke-linejoin="round" stroke="#0B1120"/>
+<g id="Code-Syntax">
+<path id="Code-Bracket-Left" d="M222 212L184 244L222 276" stroke-width="14" stroke-linecap="round" stroke-linejoin="round" stroke="#38BDF8"/>
+<path id="Code-Bracket-Right" d="M290 212L328 244L290 276" stroke-width="14" stroke-linecap="round" stroke-linejoin="round" stroke="#818CF8"/>
+<path id="Code-Slash" d="M268 204L244 284" stroke-width="13" stroke-linecap="round" stroke-linejoin="round" stroke="#F8FAFC"/>
+</g>
+<g id="Code-Scan-Lines">
+<rect id="Code-Line-1" x="212" y="320" width="54" height="8" rx="4" fill="#38BDF8"/>
+<rect id="Code-Line-1-Accent" x="274" y="320" width="26" height="8" rx="4" fill="#818CF8"/>
+<rect id="Code-Line-2" x="204" y="336" width="104" height="8" rx="4" fill="#818CF8"/>
+<rect id="Code-Line-3" x="222" y="352" width="68" height="8" rx="4" fill="#22D3EE"/>
+</g>
+</g>
+</svg>

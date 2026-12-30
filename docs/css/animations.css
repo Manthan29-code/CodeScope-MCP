@@ -1,0 +1,97 @@
+@keyframes pulse {
+  0%,
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.55;
+    transform: scale(0.82);
+  }
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes spin-reverse {
+  to {
+    transform: rotate(-360deg);
+  }
+}
+
+@keyframes scan {
+  from {
+    transform: translateY(-110px);
+  }
+  to {
+    transform: translateY(110px);
+  }
+}
+
+/* Panels hidden until their tab or phase is active ----------------------- */
+
+.js [data-tab-panel]:not(.is-active),
+.js [data-phase-panel]:not(.is-active) {
+  display: none;
+}
+
+/* No-JS fallback: show all panels, hide controls that need JS -------------- */
+
+.no-js .tabs,
+.no-js .phase-tabs,
+.no-js .nav-toggle,
+.no-js .mobile-nav {
+  display: none !important;
+}
+
+.no-js .site-header {
+  height: auto;
+  min-height: var(--header-h);
+}
+
+.no-js .site-header__inner {
+  flex-wrap: wrap;
+  padding-block: 0.85rem;
+}
+
+.no-js .site-nav {
+  display: flex;
+  flex-wrap: wrap;
+  order: 3;
+  width: 100%;
+}
+
+.no-js .tab-panel + .tab-panel,
+.no-js .phase-panel + .phase-panel {
+  margin-top: 1.5rem;
+  padding-top: 1.5rem;
+  border-top: 1px solid var(--line);
+}
+
+/* Respect reduced motion -------------------------------------------------- */
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+
+  .status-dot {
+    animation: none !important;
+  }
+
+  .scroll-progress {
+    display: none;
+  }
+}

@@ -1,0 +1,416 @@
+/* Hero ------------------------------------------------------------------- */
+
+.hero {
+  position: relative;
+  overflow: clip;
+  padding-top: clamp(2.25rem, 5vw, 4.25rem);
+  border-bottom: 1px solid var(--line);
+  background: var(--paper);
+}
+
+.hero__backdrop {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-image: linear-gradient(to right, rgba(12, 18, 25, 0.055) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(12, 18, 25, 0.055) 1px, transparent 1px);
+  background-size: 76px 76px;
+  mask-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.95), rgba(0, 0, 0, 0.28) 62%, transparent 96%);
+  -webkit-mask-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.95), rgba(0, 0, 0, 0.28) 62%, transparent 96%);
+}
+
+.hero__inner {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1.13fr) minmax(0, 0.87fr);
+  gap: clamp(2rem, 4vw, 4.5rem);
+  align-items: center;
+  padding-top: clamp(0.75rem, 3.5vw, 2.5rem);
+  padding-bottom: clamp(2.5rem, 5vw, 4.5rem);
+}
+
+.hero__copy {
+  position: relative;
+  z-index: 1;
+  min-width: 0;
+}
+
+.hero__title {
+  margin-top: 1.5rem;
+  font-size: clamp(3rem, 6.9vw, 6.35rem);
+  font-weight: 750;
+  font-optical-sizing: auto;
+  line-height: 0.9;
+  letter-spacing: -0.05em;
+}
+
+.hero__line {
+  display: block;
+  overflow: hidden;
+  margin-bottom: -0.08em;
+  padding-bottom: 0.08em;
+}
+
+.hero__line > span {
+  display: inline-block;
+  will-change: transform;
+}
+
+.hero__title em {
+  display: inline-block;
+  color: var(--cobalt);
+  font-style: normal;
+  text-decoration: underline;
+  text-decoration-color: var(--signal);
+  text-decoration-thickness: 0.055em;
+  text-underline-offset: 0.09em;
+}
+
+.hero__period {
+  color: var(--signal);
+}
+
+.hero__lead {
+  max-width: 35rem;
+  margin-top: 1.75rem;
+  color: var(--ink-soft);
+  font-size: clamp(1.05rem, 1.3vw, 1.18rem);
+  line-height: 1.62;
+  text-wrap: pretty;
+}
+
+.hero__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.85rem;
+  margin-top: 2rem;
+}
+
+.hero__meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.85rem 2.25rem;
+  margin-top: 2.5rem;
+  padding-top: 1.25rem;
+  border-top: 1px solid var(--line-strong);
+}
+
+.hero__meta div {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+
+.hero__meta dt {
+  font-family: var(--font-mono);
+  font-size: 0.6rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--ink-mute);
+}
+
+.hero__meta dd {
+  color: var(--ink);
+  font-size: 0.86rem;
+  font-weight: 600;
+}
+
+.hero__visual {
+  position: relative;
+  min-width: 0;
+}
+
+/* Secure access flow ----------------------------------------------------- */
+
+.hero-flow {
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 0.65rem;
+  aspect-ratio: 1 / 1.08;
+  min-width: 0;
+  min-height: 480px;
+  padding: clamp(1rem, 2.5vw, 1.45rem);
+  border: 1px solid var(--ink);
+  border-radius: var(--radius-lg);
+  background-color: var(--ink);
+  box-shadow: 10px 10px 0 var(--cobalt);
+  color: var(--on-ink);
+}
+
+.hero-flow::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  background-image: linear-gradient(rgba(243, 244, 238, 0.055) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(243, 244, 238, 0.055) 1px, transparent 1px);
+  background-size: 30px 30px;
+  mask-image: radial-gradient(ellipse at center, #000 30%, transparent 86%);
+  -webkit-mask-image: radial-gradient(ellipse at center, #000 30%, transparent 86%);
+  pointer-events: none;
+}
+
+.hero-flow > * {
+  position: relative;
+  z-index: 1;
+}
+
+.hero-flow__head,
+.hero-flow__status,
+.hero-flow__source-head,
+.hero-flow__tree,
+.hero-flow__tunnel,
+.hero-flow__clients > div {
+  display: flex;
+  align-items: center;
+}
+
+.hero-flow__head {
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-bottom: 0.1rem;
+  font-family: var(--font-mono);
+}
+
+.hero-flow__tag,
+.hero-flow__eyebrow {
+  color: var(--on-ink-soft);
+  font-size: 0.56rem;
+  letter-spacing: 0.11em;
+  text-transform: uppercase;
+}
+
+.hero-flow__status {
+  flex: none;
+  gap: 0.45rem;
+  padding: 0.32rem 0.48rem;
+  border: 1px solid var(--line-inverse);
+  border-radius: 999px;
+  background: rgba(8, 13, 20, 0.72);
+  font-size: 0.57rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.hero-flow__source {
+  padding: 0.85rem 0.9rem 0.75rem;
+  border: 1px solid var(--line-inverse);
+  border-radius: 10px;
+  background: rgba(243, 244, 238, 0.045);
+}
+
+.hero-flow__source-head {
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.35rem 0.75rem;
+  padding-bottom: 0.65rem;
+  border-bottom: 1px solid var(--line-inverse);
+}
+
+.hero-flow__source-head code {
+  color: #dce2ec;
+  font-size: 0.7rem;
+}
+
+.hero-flow__tree {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.35rem;
+  padding-top: 0.6rem;
+}
+
+.hero-flow__tree > div {
+  display: grid;
+  grid-template-columns: 1.2rem minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.4rem;
+  color: #dce2ec;
+  font-family: var(--font-mono);
+  font-size: 0.67rem;
+}
+
+.hero-flow__tree > div > span {
+  color: #7f8c9c;
+}
+
+.hero-flow__tree b {
+  color: #aebcff;
+  font-size: 0.53rem;
+  font-weight: 400;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.hero-flow__boundary {
+  display: block;
+  margin-top: 0.65rem;
+  color: var(--signal);
+  font-family: var(--font-mono);
+  font-size: 0.5rem;
+  letter-spacing: 0.08em;
+}
+
+.hero-flow__connector {
+  position: relative;
+  flex: none;
+  align-self: center;
+  width: 1px;
+  height: 1.05rem;
+  background: linear-gradient(var(--cobalt), var(--signal));
+}
+
+.hero-flow__connector::after {
+  content: "";
+  position: absolute;
+  right: -3px;
+  bottom: 0;
+  width: 6px;
+  height: 6px;
+  border-right: 1px solid var(--signal);
+  border-bottom: 1px solid var(--signal);
+  transform: rotate(45deg);
+}
+
+.hero-flow__tunnel {
+  gap: 0.7rem;
+  padding: 0.7rem 0.8rem;
+  border: 1px solid rgba(107, 128, 255, 0.48);
+  border-radius: 10px;
+  background: rgba(43, 69, 255, 0.16);
+}
+
+.hero-flow__tunnel-icon {
+  display: grid;
+  flex: none;
+  width: 2rem;
+  height: 2rem;
+  place-items: center;
+  border: 1px solid rgba(107, 128, 255, 0.5);
+  border-radius: 8px;
+  color: var(--signal);
+  font-size: 1.15rem;
+}
+
+.hero-flow__tunnel > span:nth-child(2) {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 0.12rem;
+  min-width: 0;
+}
+
+.hero-flow__tunnel b {
+  font-size: 0.8rem;
+}
+
+.hero-flow__tunnel small {
+  color: var(--on-ink-soft);
+  font-family: var(--font-mono);
+  font-size: 0.58rem;
+}
+
+.hero-flow__lock {
+  flex: none;
+  color: #aebcff;
+  font-family: var(--font-mono);
+  font-size: 0.5rem;
+  letter-spacing: 0.08em;
+}
+
+.hero-flow__clients {
+  padding: 0.65rem 0.8rem;
+  border: 1px solid var(--line-inverse);
+  border-radius: 10px;
+  background: rgba(243, 244, 238, 0.035);
+}
+
+.hero-flow__clients > div {
+  gap: 0.4rem;
+  margin-top: 0.45rem;
+}
+
+.hero-flow__clients > div > span {
+  flex: 1;
+  min-width: 0;
+  padding: 0.38rem 0.2rem;
+  border: 1px solid var(--line-inverse);
+  border-radius: 6px;
+  color: #dce2ec;
+  font-size: 0.61rem;
+  font-weight: 600;
+  text-align: center;
+}
+
+.hero-flow__caption {
+  color: var(--on-ink-soft);
+  font-size: 0.62rem;
+  line-height: 1.4;
+  text-align: center;
+}
+
+/* Command rail ----------------------------------------------------------- */
+
+.command-rail {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  border-top: 1px solid var(--line-strong);
+}
+
+.command-rail li {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.9rem;
+  min-width: 0;
+  padding: 1.25rem 1.5rem 1.35rem 0;
+  border-right: 1px solid var(--line);
+}
+
+.command-rail li + li {
+  padding-left: 1.5rem;
+}
+
+.command-rail li:last-child {
+  padding-right: 0;
+  border-right: 0;
+}
+
+.command-rail__num {
+  flex: none;
+  padding-top: 0.15rem;
+  color: var(--cobalt);
+  font-family: var(--font-mono);
+  font-size: 0.64rem;
+  font-weight: 500;
+}
+
+.command-rail__body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  min-width: 0;
+}
+
+.command-rail__label {
+  color: var(--ink-mute);
+  font-family: var(--font-mono);
+  font-size: 0.6rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.command-rail code {
+  display: block;
+  overflow: hidden;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

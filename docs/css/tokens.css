@@ -1,0 +1,40 @@
+:root {
+  color-scheme: light;
+
+  /* Core palette: stone neutrals + cobalt + signal orange */
+  --paper: #eef0ea;
+  --paper-deep: #e2e5dd;
+  --surface: #fbfbf7;
+  --ink: #0c1219;
+  --ink-soft: #3b4450;
+  --ink-mute: #5f6a76;
+  --on-ink: #f3f4ee;
+  --on-ink-soft: #aab3ba;
+  --cobalt: #2b45ff;
+  --cobalt-deep: #1e33d8;
+  --signal: #ff5a2a;
+  --signal-ink: #c23a14;
+
+  /* Derived lines and tints */
+  --line: rgba(12, 18, 25, 0.14);
+  --line-soft: rgba(12, 18, 25, 0.08);
+  --line-strong: rgba(12, 18, 25, 0.28);
+  --line-inverse: rgba(243, 244, 238, 0.16);
+  --line-inverse-strong: rgba(243, 244, 238, 0.3);
+  --cobalt-tint: rgba(43, 69, 255, 0.08);
+  --signal-tint: rgba(255, 90, 42, 0.09);
+
+  /* Type */
+  --font-display: "Bricolage Grotesque", "Segoe UI", Helvetica, Arial, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+  /* Layout */
+  --container: 1240px;
+  --gutter: clamp(1.25rem, 4vw, 3rem);
+  --section-space: clamp(4.5rem, 9vw, 8rem);
+  --header-h: 76px;
+  --radius-sm: 6px;
+  --radius-md: 12px;
+  --radius-lg: 18px;
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+}

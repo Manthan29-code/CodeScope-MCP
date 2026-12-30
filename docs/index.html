@@ -1,0 +1,1847 @@
+<!DOCTYPE html>
+<html lang="en" class="no-js">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>CodeScope MCP — Local codebase context for cloud chat LLMs</title>
+  <meta name="description" content="CodeScope MCP is a token-optimized Model Context Protocol server that gives Claude, ChatGPT, and Google Gemini controlled access to your local codebase over Streamable HTTP and a private ngrok tunnel.">
+  <meta name="theme-color" content="#eef0ea">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="CodeScope MCP — Local codebase context for cloud chat LLMs">
+  <meta property="og:description" content="A token-optimized MCP server built for cloud chat LLMs: .gitignore-aware tree exploration, paginated reads, search, safe writes, Git and verification tools.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230c1219'/%3E%3Ccircle cx='16' cy='16' r='6.5' fill='none' stroke='%232b45ff' stroke-width='2'/%3E%3Cpath d='M16 5v5M16 22v5M5 16h5M22 16h5' stroke='%232b45ff' stroke-width='2'/%3E%3Ccircle cx='16' cy='16' r='2' fill='%23ff5a2a'/%3E%3C/svg%3E">
+  <script>document.documentElement.classList.replace('no-js', 'js');</script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/tokens.css">
+  <link rel="stylesheet" href="css/base.css">
+  <link rel="stylesheet" href="css/layout.css">
+  <link rel="stylesheet" href="css/components.css">
+  <link rel="stylesheet" href="css/hero.css">
+  <link rel="stylesheet" href="css/sections.css">
+  <link rel="stylesheet" href="css/architecture.css">
+  <link rel="stylesheet" href="css/setup.css">
+  <link rel="stylesheet" href="css/docs.css">
+  <link rel="stylesheet" href="css/animations.css">
+  <link rel="stylesheet" href="css/responsive.css">
+  <script defer src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/gsap.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/ScrollTrigger.min.js"></script>
+</head>
+<body>
+  <svg class="icon-sprite" aria-hidden="true" focusable="false">
+    <symbol id="i-arrow-right" viewBox="0 0 24 24"><path d="M4 12h15M13 6l6 6-6 6"/></symbol>
+    <symbol id="i-arrow-up-right" viewBox="0 0 24 24"><path d="M7 17 17 7M8 7h9v9"/></symbol>
+    <symbol id="i-arrow-down" viewBox="0 0 24 24"><path d="M12 5v14M6 13l6 6 6-6"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+    <symbol id="i-copy" viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></symbol>
+    <symbol id="i-chevron-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+    <symbol id="i-terminal" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="m7 9 3 3-3 3M13 15h4"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5.5v13l10.5-6.5L8 5.5Z"/></symbol>
+    <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+    <symbol id="i-tree" viewBox="0 0 24 24"><path d="M5 4v16M5 8h6M5 15h6M11 8h8M11 15h8"/><circle cx="5" cy="4" r="1.5"/><circle cx="19" cy="8" r="1.5"/><circle cx="19" cy="15" r="1.5"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></symbol>
+    <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/></symbol>
+    <symbol id="i-file" viewBox="0 0 24 24"><path d="M7 3h7l4 4v14H7z"/><path d="M14 3v4h4M10 12h5M10 16h5"/></symbol>
+    <symbol id="i-edit" viewBox="0 0 24 24"><path d="m4 20 4.5-1L19 8.5 15.5 5 5 15.5 4 20Z"/><path d="m13.5 7 3.5 3.5"/></symbol>
+    <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6.5 7l1 13h9l1-13M10 11v5M14 11v5"/></symbol>
+    <symbol id="i-replace" viewBox="0 0 24 24"><path d="M4 11a8 8 0 0 1 13.5-5.7L20 7.5M20 4v3.5h-3.5M20 13a8 8 0 0 1-13.5 5.7L4 16.5M4 20v-3.5h3.5"/></symbol>
+    <symbol id="i-git" viewBox="0 0 24 24"><circle cx="6" cy="5" r="2"/><circle cx="6" cy="19" r="2"/><circle cx="18" cy="7" r="2"/><path d="M6 7v10M8 9h4.5A4.5 4.5 0 0 0 17 7"/></symbol>
+    <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3 5 6v5c0 4.5 2.9 8.2 7 10 4.1-1.8 7-5.5 7-10V6l-7-3Z"/><path d="m9 12 2 2 4-4"/></symbol>
+    <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3M12 15v2"/></symbol>
+    <symbol id="i-link" viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3A4 4 0 0 0 11 18.7l1-1"/></symbol>
+    <symbol id="i-layers" viewBox="0 0 24 24"><path d="m12 3 9 5-9 5-9-5 9-5Z"/><path d="m3 12 9 5 9-5M3 16l9 5 9-5"/></symbol>
+    <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 4 3 20h18L12 4Z"/><path d="M12 10v4M12 17v.5"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/></symbol>
+    <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z"/><circle cx="12" cy="12" r="2.5"/></symbol>
+  </svg>
+
+  <div class="scroll-progress" data-scroll-progress aria-hidden="true"></div>
+  <a class="skip-link" href="#main">Skip to content</a>
+
+  <header class="site-header" data-header>
+    <div class="container site-header__inner">
+      <a class="brand" href="#top" aria-label="CodeScope MCP — back to top">
+        <img class="brand__logo" src="assets/codescope-logo.svg" alt="CodeScope MCP" width="140" height="36" data-logo>
+        <span class="brand__fallback" data-brand-fallback>
+          <svg class="brand__mark" viewBox="0 0 32 32" aria-hidden="true">
+            <rect x="1" y="1" width="30" height="30" rx="8" fill="currentColor"/>
+            <circle cx="16" cy="16" r="6.5" fill="none" stroke="var(--paper)" stroke-width="1.8"/>
+            <path d="M16 5.5v5M16 21.5v5M5.5 16h5M21.5 16h5" stroke="var(--paper)" stroke-width="1.8" stroke-linecap="round"/>
+            <circle cx="16" cy="16" r="1.8" fill="var(--signal)"/>
+          </svg>
+          <span class="brand__name">CodeScope<span class="brand__suffix">MCP</span></span>
+        </span>
+      </a>
+
+      <nav class="site-nav" aria-label="Primary">
+        <a href="#overview" data-nav-link>Overview</a>
+        <a href="#tools" data-nav-link>Tools</a>
+        <a href="#architecture" data-nav-link>Architecture</a>
+        <a href="#setup" data-nav-link>Setup</a>
+        <a href="#guide" data-nav-link>Guide</a>
+        <a href="#troubleshooting" data-nav-link>Troubleshooting</a>
+      </nav>
+
+      <div class="site-header__actions">
+        <a class="btn btn--small btn--ink site-header__github" href="https://github.com/Manthan29-code/CodeScope-MCP" target="_blank" rel="noopener noreferrer">
+          GitHub
+          <svg class="icon" aria-hidden="true"><use href="#i-arrow-up-right"/></svg>
+        </a>
+        <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="mobile-nav" aria-label="Open menu" data-nav-toggle>
+          <svg class="icon nav-toggle__open" aria-hidden="true"><use href="#i-menu"/></svg>
+          <svg class="icon nav-toggle__close" aria-hidden="true"><use href="#i-close"/></svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <div class="mobile-nav" id="mobile-nav" data-mobile-nav hidden>
+    <nav class="mobile-nav__links" aria-label="Mobile">
+      <a href="#overview">Overview</a>
+      <a href="#tools">Tools</a>
+      <a href="#architecture">Architecture</a>
+      <a href="#setup">Setup</a>
+      <a href="#guide">Guide</a>
+      <a href="#troubleshooting">Troubleshooting</a>
+    </nav>
+    <div class="mobile-nav__foot">
+      <p>Built for Claude · ChatGPT · Gemini</p>
+      <a class="btn btn--small btn--primary" href="https://github.com/Manthan29-code/CodeScope-MCP" target="_blank" rel="noopener noreferrer">
+        View on GitHub
+        <svg class="icon" aria-hidden="true"><use href="#i-arrow-up-right"/></svg>
+      </a>
+    </div>
+  </div>
+
+  <main id="main">
+    <section class="hero" id="top" aria-labelledby="hero-title">
+      <div class="hero__backdrop" aria-hidden="true"></div>
+      <div class="container hero__inner">
+        <div class="hero__copy">
+          <p class="eyebrow" data-hero-item><span class="status-dot" aria-hidden="true"></span>Model Context Protocol · Streamable HTTP</p>
+          <h1 class="hero__title" id="hero-title">
+            <span class="hero__line"><span data-hero-line>Your codebase,</span></span>
+            <span class="hero__line"><span data-hero-line><em>in focus</em> for</span></span>
+            <span class="hero__line"><span data-hero-line>cloud chat<span class="hero__period">.</span></span></span>
+          </h1>
+          <p class="hero__lead" data-hero-item>CodeScope MCP gives Claude, ChatGPT, and Google Gemini controlled, token-optimized access to your local project — through a private ngrok tunnel and strict filesystem allowlists.</p>
+          <div class="hero__actions" data-hero-item>
+            <a class="btn btn--primary btn--lg" href="#setup">
+              Get started
+              <svg class="icon" aria-hidden="true"><use href="#i-arrow-right"/></svg>
+            </a>
+            <a class="btn btn--outline btn--lg" href="#demo">
+              <svg class="icon icon--solid" aria-hidden="true"><use href="#i-play"/></svg>
+              Watch the demo
+            </a>
+          </div>
+          <dl class="hero__meta" data-hero-item>
+            <div>
+              <dt>Transport</dt>
+              <dd>Streamable HTTP</dd>
+            </div>
+            <div>
+              <dt>Runtime</dt>
+              <dd>FastMCP 2.x · Python 3.10+</dd>
+            </div>
+            <div>
+              <dt>License</dt>
+              <dd>MIT</dd>
+            </div>
+          </dl>
+        </div>
+
+        <div class="hero__visual" data-hero-stage>
+          <figure class="hero-flow" aria-label="A local project connects through a private ngrok tunnel to Claude, ChatGPT, and Gemini">
+            <div class="hero-flow__head">
+              <span class="hero-flow__tag">SECURE ACCESS PATH</span>
+              <span class="hero-flow__status"><span class="status-dot status-dot--signal" aria-hidden="true"></span>/mcp live</span>
+            </div>
+
+            <div class="hero-flow__source">
+              <div class="hero-flow__source-head">
+                <span class="hero-flow__eyebrow">LOCAL PROJECT</span>
+                <code>~/my-project</code>
+              </div>
+              <div class="hero-flow__tree" aria-hidden="true">
+                <div><span>├─</span><code>src/</code><b>allowed</b></div>
+                <div><span>├─</span><code>main.py</code><b>read</b></div>
+                <div><span>└─</span><code>README.md</code><b>read</b></div>
+              </div>
+              <span class="hero-flow__boundary">ROOT ALLOWLIST · READ / WRITE BOUNDARIES</span>
+            </div>
+
+            <div class="hero-flow__connector" aria-hidden="true"></div>
+
+            <div class="hero-flow__tunnel">
+              <span class="hero-flow__tunnel-icon" aria-hidden="true">↔</span>
+              <span><b>Private tunnel</b><small>ngrok · HTTPS · /mcp</small></span>
+              <span class="hero-flow__lock">NO AUTH</span>
+            </div>
+
+            <div class="hero-flow__connector hero-flow__connector--last" aria-hidden="true"></div>
+
+            <div class="hero-flow__clients">
+              <span class="hero-flow__eyebrow">CLOUD CHAT CLIENTS</span>
+              <div>
+                <span>Claude</span>
+                <span>ChatGPT</span>
+                <span>Gemini</span>
+              </div>
+            </div>
+            <figcaption class="hero-flow__caption">Your code stays local. Only allowlisted files are exposed.</figcaption>
+          </figure>
+        </div>
+      </div>
+
+      <div class="container">
+        <ol class="command-rail" aria-label="How CodeScope MCP runs">
+          <li>
+            <span class="command-rail__num">01</span>
+            <div class="command-rail__body">
+              <span class="command-rail__label">Run locally</span>
+              <code>python main.py</code>
+            </div>
+          </li>
+          <li>
+            <span class="command-rail__num">02</span>
+            <div class="command-rail__body">
+              <span class="command-rail__label">Expose securely</span>
+              <code>ngrok http 8000</code>
+            </div>
+          </li>
+          <li>
+            <span class="command-rail__num">03</span>
+            <div class="command-rail__body">
+              <span class="command-rail__label">Connect your chat</span>
+              <code>https://&lt;subdomain&gt;.ngrok-free.app/mcp</code>
+            </div>
+          </li>
+        </ol>
+      </div>
+    </section>
+
+    <section class="section section--dark demo" id="demo" aria-labelledby="demo-title">
+      <div class="container">
+        <div class="section-head section-head--split" data-reveal>
+          <div>
+            <p class="eyebrow eyebrow--inverse">In the field</p>
+            <h2 id="demo-title">From browser chat to local disk.</h2>
+          </div>
+          <p class="lead lead--inverse">A cloud chat client discovers CodeScope’s tools, then asks the local server for only the context it needs. No copy-paste, no folder dumps, no token flood.</p>
+        </div>
+
+        <figure class="demo-stage" data-demo data-reveal="scale">
+          <figcaption class="sr-only">Demo of CodeScope MCP responding to a cloud chat request using read tools.</figcaption>
+          <div class="demo-stage__bar">
+            <span class="window-dots" aria-hidden="true"><i></i><i></i><i></i></span>
+            <span class="demo-stage__file">codescope-mcp / demo</span>
+            <span class="demo-stage__tag">STREAMABLE HTTP</span>
+          </div>
+          <div class="demo-stage__screen">
+            <video class="demo-video" data-demo-video controls playsinline preload="metadata" hidden></video>
+
+            <div class="demo-fallback" data-demo-fallback>
+              <div class="chat-thread">
+                <div class="chat-thread__main">
+                  <p class="chat-meta" data-chat-item><span class="status-dot status-dot--signal" aria-hidden="true"></span>Cloud chat <span aria-hidden="true">→</span> CodeScope MCP</p>
+                  <div class="chat-bubble chat-bubble--user" data-chat-item>
+                    Use CodeScope to list this project’s directory tree, then find where the database connection is created.
+                  </div>
+                  <div class="chat-bubble chat-bubble--assistant" data-chat-item>
+                    The database connection is created in <code>services/database.py</code> at line 14. Only the lines needed were read.
+                  </div>
+                </div>
+                <div class="chat-thread__tools">
+                  <div class="chat-tool" data-chat-item>
+                    <div class="chat-tool__head">
+                      <svg class="icon" aria-hidden="true"><use href="#i-tree"/></svg>
+                      <code>list_directory_tree</code>
+                    </div>
+                    <p class="chat-tool__args">project_path="." · max_depth=2</p>
+                    <p class="chat-tool__out">Filtered tree · token estimates per node</p>
+                  </div>
+                  <div class="chat-tool" data-chat-item>
+                    <div class="chat-tool__head">
+                      <svg class="icon" aria-hidden="true"><use href="#i-search"/></svg>
+                      <code>search_files</code>
+                    </div>
+                    <p class="chat-tool__args">query="create_engine" · search_type="content"</p>
+                    <p class="chat-tool__out">services/database.py:14</p>
+                  </div>
+                  <div class="chat-tool" data-chat-item>
+                    <div class="chat-tool__head">
+                      <svg class="icon" aria-hidden="true"><use href="#i-file"/></svg>
+                      <code>read_file</code>
+                    </div>
+                    <p class="chat-tool__args">file_path="services/database.py" · offset=0 · limit=60</p>
+                    <p class="chat-tool__out">60 lines · SHA-256 content hash</p>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </figure>
+      </div>
+    </section>
+
+    <section class="section why" id="overview" aria-labelledby="why-title">
+      <div class="container">
+        <div class="section-head" data-reveal>
+          <p class="eyebrow">Why CodeScope</p>
+          <h2 id="why-title">Cloud models can reason.<br><span class="text-muted">They just can’t see your disk.</span></h2>
+          <p class="lead">Web-based chat models like Claude.ai, ChatGPT Web, and Google Gemini Web are powerful reasoning engines — but they run in remote cloud sandboxes with zero access to your local files. Copy-pasting snippets loses project structure and wastes prompt context. Granting raw filesystem access instead creates four new problems.</p>
+        </div>
+
+        <div class="problem-layout">
+          <p class="mono-label problem-layout__label" data-reveal>Raw filesystem access often leads to</p>
+          <div class="failure-grid" data-reveal="stagger">
+            <article class="failure">
+              <div class="failure__top">
+                <span class="failure__icon" aria-hidden="true"><svg class="icon"><use href="#i-x"/></svg></span>
+                <span class="failure__tag">Context</span>
+              </div>
+              <h3>Context window blowup</h3>
+              <p>Giant folders like <code>node_modules/</code>, <code>.git/</code>, <code>dist/</code>, or <code>.venv/</code> flood prompt tokens with files that have nothing to do with the question.</p>
+            </article>
+            <article class="failure">
+              <div class="failure__top">
+                <span class="failure__icon" aria-hidden="true"><svg class="icon"><use href="#i-x"/></svg></span>
+                <span class="failure__tag">Cost</span>
+              </div>
+              <h3>High token costs &amp; slow responses</h3>
+              <p>Reading multi-megabyte files or large lock files such as <code>package-lock.json</code> and <code>poetry.lock</code> burns context and slows every answer.</p>
+            </article>
+            <article class="failure">
+              <div class="failure__top">
+                <span class="failure__icon" aria-hidden="true"><svg class="icon"><use href="#i-x"/></svg></span>
+                <span class="failure__tag">Binary</span>
+              </div>
+              <h3>Binary corruption</h3>
+              <p>Unintended dumps of compiled or binary files — <code>.pyc</code>, images, <code>.exe</code>, <code>.so</code> — corrupt text prompts and waste the whole turn.</p>
+            </article>
+            <article class="failure">
+              <div class="failure__top">
+                <span class="failure__icon" aria-hidden="true"><svg class="icon"><use href="#i-x"/></svg></span>
+                <span class="failure__tag">Security</span>
+              </div>
+              <h3>Path traversal vulnerabilities</h3>
+              <p>Requests like <code>../../../../etc/passwd</code> can escape the project root and reach sensitive files outside your workspace.</p>
+            </article>
+          </div>
+        </div>
+
+        <div class="compare" data-reveal>
+          <div class="compare__head">
+            <div>
+              <p class="mono-label">Side by side</p>
+              <h3>Raw filesystem tools <span class="compare__vs">vs.</span> CodeScope MCP</h3>
+            </div>
+            <p>CodeScope acts as a security and context firewall between a cloud chat client and your local disk.</p>
+          </div>
+          <div class="table-wrap">
+            <table class="compare-table table--stack">
+              <caption class="sr-only">Comparison of raw filesystem tools and CodeScope MCP</caption>
+              <thead>
+                <tr>
+                  <th scope="col">Feature</th>
+                  <th scope="col">Raw filesystem tools</th>
+                  <th scope="col">CodeScope MCP</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <th scope="row">Context consumption</th>
+                  <td data-label="Raw filesystem tools"><span class="mark mark--no" aria-hidden="true"><svg class="icon"><use href="#i-x"/></svg></span><span>Dumps thousands of irrelevant files</span></td>
+                  <td data-label="CodeScope MCP"><span class="mark mark--yes" aria-hidden="true"><svg class="icon"><use href="#i-check"/></svg></span><span><code>.gitignore</code> aware + built-in fallback ignore lists</span></td>
+                </tr>
+                <tr>
+                  <th scope="row">File reading strategy</th>
+                  <td data-label="Raw filesystem tools"><span class="mark mark--no" aria-hidden="true"><svg class="icon"><use href="#i-x"/></svg></span><span>Reads whole files blindly</span></td>
+                  <td data-label="CodeScope MCP"><span class="mark mark--yes" aria-hidden="true"><svg class="icon"><use href="#i-check"/></svg></span><span>Line-by-line pagination (<code>offset</code> / <code>limit</code>) &amp; batch reads</span></td>
+                </tr>
+                <tr>
+                  <th scope="row">Search capabilities</th>
+                  <td data-label="Raw filesystem tools"><span class="mark mark--no" aria-hidden="true"><svg class="icon"><use href="#i-x"/></svg></span><span>Slow or nonexistent grep</span></td>
+                  <td data-label="CodeScope MCP"><span class="mark mark--yes" aria-hidden="true"><svg class="icon"><use href="#i-check"/></svg></span><span>High-speed content &amp; filename search with pagination</span></td>
+                </tr>
+                <tr>
+                  <th scope="row">Binary file protection</th>
+                  <td data-label="Raw filesystem tools"><span class="mark mark--no" aria-hidden="true"><svg class="icon"><use href="#i-x"/></svg></span><span>Crashes or spits corrupted ASCII</span></td>
+                  <td data-label="CodeScope MCP"><span class="mark mark--yes" aria-hidden="true"><svg class="icon"><use href="#i-check"/></svg></span><span>Automatic binary detection &amp; safe refusal</span></td>
+                </tr>
+                <tr>
+                  <th scope="row">Security containment</th>
+                  <td data-label="Raw filesystem tools"><span class="mark mark--no" aria-hidden="true"><svg class="icon"><use href="#i-x"/></svg></span><span>Risks root escaping</span></td>
+                  <td data-label="CodeScope MCP"><span class="mark mark--yes" aria-hidden="true"><svg class="icon"><use href="#i-check"/></svg></span><span>Strict path resolution &amp; traversal protection</span></td>
+                </tr>
+                <tr>
+                  <th scope="row">Token estimation</th>
+                  <td data-label="Raw filesystem tools"><span class="mark mark--no" aria-hidden="true"><svg class="icon"><use href="#i-x"/></svg></span><span>None</span></td>
+                  <td data-label="CodeScope MCP"><span class="mark mark--yes" aria-hidden="true"><svg class="icon"><use href="#i-check"/></svg></span><span>Real-time token estimates before reading</span></td>
+                </tr>
+                <tr>
+                  <th scope="row">Modern transport</th>
+                  <td data-label="Raw filesystem tools"><span class="mark mark--no" aria-hidden="true"><svg class="icon"><use href="#i-x"/></svg></span><span>Stdio or legacy SSE</span></td>
+                  <td data-label="CodeScope MCP"><span class="mark mark--yes" aria-hidden="true"><svg class="icon"><use href="#i-check"/></svg></span><span><strong>Streamable HTTP</strong> (FastMCP 2.x standard)</span></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="audience" data-reveal>
+          <div class="audience__intro">
+            <p class="eyebrow eyebrow--inverse">Built for one job</p>
+            <h3>Built for cloud chat LLMs.<br><span>Not for AI IDEs.</span></h3>
+            <p>CodeScope MCP is made specifically for web-based chat apps that run on remote cloud servers. AI IDEs already live on your machine.</p>
+            <p class="audience__verdict"><span class="status-dot status-dot--signal" aria-hidden="true"></span>If you work in Antigravity, Cursor, or Windsurf, this server adds nothing.</p>
+          </div>
+          <div class="audience__cards">
+            <article class="audience-card audience-card--yes">
+              <div class="audience-card__top">
+                <h4>Cloud chat LLMs</h4>
+                <span class="tag tag--cobalt">Sole purpose</span>
+              </div>
+              <p class="audience-card__clients">Claude.ai · ChatGPT · Google Gemini</p>
+              <dl class="audience-card__facts">
+                <div>
+                  <dt>Local filesystem access</dt>
+                  <dd>Zero — isolated cloud sandbox</dd>
+                </div>
+                <div>
+                  <dt>Without CodeScope</dt>
+                  <dd>Completely blind to your disk</dd>
+                </div>
+              </dl>
+              <p class="audience-card__note">Runs on remote cloud servers and cannot read, search, or edit files on your machine. CodeScope grants secure, controlled access over ngrok.</p>
+            </article>
+            <article class="audience-card audience-card--no">
+              <div class="audience-card__top">
+                <h4>AI IDEs</h4>
+                <span class="tag tag--quiet">Redundant</span>
+              </div>
+              <p class="audience-card__clients">Antigravity · Cursor · Windsurf</p>
+              <dl class="audience-card__facts">
+                <div>
+                  <dt>Local filesystem access</dt>
+                  <dd>Native full access — runs on host</dd>
+                </div>
+                <div>
+                  <dt>With an external HTTP MCP server</dt>
+                  <dd>Completely redundant</dd>
+                </div>
+              </dl>
+              <p class="audience-card__note">Already executes on your computer with native OS read/write access, integrated terminals, and editor workspaces. Connecting CodeScope here is pointless.</p>
+            </article>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section section--surface tools" id="tools" aria-labelledby="tools-title">
+      <div class="container">
+        <div class="section-head section-head--split" data-reveal>
+          <div>
+            <p class="eyebrow">Core tools</p>
+            <h2 id="tools-title">A layered toolset, sized for your context window.</h2>
+          </div>
+          <p class="lead">Read tools are always available. Write, Git, and verification tools stay off until you opt in through <code>.env</code> — and the LLM can only call what you expose.</p>
+        </div>
+
+        <div class="toolbox" data-tabs data-reveal="up">
+          <div class="toolbox__bar">
+            <div class="tabs" role="tablist" aria-label="CodeScope tool groups">
+              <button class="tab is-active" id="tab-tools-read" type="button" role="tab" aria-selected="true" aria-controls="panel-tools-read">Read <span class="tab__count">05</span></button>
+              <button class="tab" id="tab-tools-write" type="button" role="tab" aria-selected="false" aria-controls="panel-tools-write" tabindex="-1">Write &amp; edit <span class="tab__count">06</span></button>
+              <button class="tab" id="tab-tools-git" type="button" role="tab" aria-selected="false" aria-controls="panel-tools-git" tabindex="-1">Git <span class="tab__count">12</span></button>
+              <button class="tab" id="tab-tools-verify" type="button" role="tab" aria-selected="false" aria-controls="panel-tools-verify" tabindex="-1">Verification <span class="tab__count">03</span></button>
+            </div>
+            <p class="toolbox__gate"><svg class="icon" aria-hidden="true"><use href="#i-lock"/></svg>Read tools are always on. Write, Git &amp; verification are opt-in.</p>
+          </div>
+
+          <div class="toolbox__panels">
+            <section class="tab-panel is-active" id="panel-tools-read" role="tabpanel" aria-labelledby="tab-tools-read" data-tab-panel tabindex="0">
+              <header class="tool-panel__head">
+                <div>
+                  <span class="tag tag--cobalt">Always available</span>
+                  <h3>Read tools</h3>
+                </div>
+                <p>Five tools for progressive exploration. Every one respects ignore rules, avoids binaries, and helps the model spend fewer tokens.</p>
+              </header>
+              <div class="tool-grid">
+                <article class="tool-card" data-motion-stagger>
+                  <div class="tool-card__head">
+                    <span class="tool-card__icon" aria-hidden="true"><svg class="icon"><use href="#i-tree"/></svg></span>
+                    <h4><code>list_directory_tree</code></h4>
+                  </div>
+                  <p>Hierarchical directory tree from the project root, filtered by <code>.gitignore</code> plus built-in ignore lists for <code>.git</code>, <code>node_modules</code>, <code>.venv</code>, <code>.next</code>, and caches.</p>
+                  <p class="tool-card__meta"><span>max_depth</span><span>include_hidden</span><span>token hints per node</span></p>
+                </article>
+                <article class="tool-card" data-motion-stagger>
+                  <div class="tool-card__head">
+                    <span class="tool-card__icon" aria-hidden="true"><svg class="icon"><use href="#i-search"/></svg></span>
+                    <h4><code>search_files</code></h4>
+                  </div>
+                  <p>Fast content or filename search with regular expressions, glob filters like <code>*.py</code> and <code>*.ts</code>, and case sensitivity. Regex runs with a timeout guard.</p>
+                  <p class="tool-card__meta"><span>content | filename</span><span>regex</span><span>offset / max_results</span><span>has_more</span></p>
+                </article>
+                <article class="tool-card" data-motion-stagger>
+                  <div class="tool-card__head">
+                    <span class="tool-card__icon" aria-hidden="true"><svg class="icon"><use href="#i-info"/></svg></span>
+                    <h4><code>get_file_metadata</code></h4>
+                  </div>
+                  <p>Inspect file properties without spending context on the file body: size in bytes, ISO 8601 modified time, detected language, binary status, and rough token estimate.</p>
+                  <p class="tool-card__meta"><span>size</span><span>modified</span><span>language</span><span>is_binary</span><span>tokens</span></p>
+                </article>
+                <article class="tool-card" data-motion-stagger>
+                  <div class="tool-card__head">
+                    <span class="tool-card__icon" aria-hidden="true"><svg class="icon"><use href="#i-file"/></svg></span>
+                    <h4><code>read_file</code></h4>
+                  </div>
+                  <p>Safe text reads with 0-indexed line <code>offset</code> and <code>limit</code>. Returns a SHA-256 <code>content_hash</code> for <code>expected_hash</code> checks and enforces size and line caps.</p>
+                  <p class="tool-card__meta"><span>offset / limit</span><span>content_hash</span><span>binary safe</span></p>
+                </article>
+                <article class="tool-card" data-motion-stagger>
+                  <div class="tool-card__head">
+                    <span class="tool-card__icon" aria-hidden="true"><svg class="icon"><use href="#i-copy"/></svg></span>
+                    <h4><code>read_multiple_files</code></h4>
+                  </div>
+                  <p>Fetch several files in one MCP call. Cuts network round-trips and conversational turns when pulling references you found through search.</p>
+                  <p class="tool-card__meta"><span>batch read</span><span>fewer round-trips</span></p>
+                </article>
+              </div>
+            </section>
+
+            <section class="tab-panel" id="panel-tools-write" role="tabpanel" aria-labelledby="tab-tools-write" data-tab-panel tabindex="0">
+              <header class="tool-panel__head">
+                <div>
+                  <span class="tag tag--signal">Opt-in</span>
+                  <h3>Write &amp; edit tools</h3>
+                </div>
+                <p>Controlled modifications under strict allowlist containment, with atomic writes, style preservation, and staleness checks.</p>
+              </header>
+              <div class="tool-grid">
+                <article class="tool-card" data-motion-stagger>
+                  <div class="tool-card__head">
+                    <span class="tool-card__icon" aria-hidden="true"><svg class="icon"><use href="#i-file"/></svg></span>
+                    <h4><code>write_file</code></h4>
+                  </div>
+                  <p>Create a new file or fully overwrite an existing one with <code>overwrite=True</code>. Preserves encoding, BOM, and CRLF/LF line endings. Supports <code>expected_hash</code> and <code>dry_run=True</code> diff previews.</p>
+                  <p class="tool-card__meta"><span>overwrite</span><span>expected_hash</span><span>dry_run</span></p>
+                </article>
+                <article class="tool-card" data-motion-stagger>
+                  <div class="tool-card__head">
+                    <span class="tool-card__icon" aria-hidden="true"><svg class="icon"><use href="#i-edit"/></svg></span>
+                    <h4><code>edit_file</code></h4>
+                  </div>
+                  <p>Sequential exact-match replacements applied in order to an in-memory copy, then written atomically. Fails if any <code>old_string</code> is missing or ambiguous unless <code>replace_all=True</code>.</p>
+                  <p class="tool-card__meta"><span>sequential</span><span>atomic</span><span>replace_all</span></p>
+                </article>
+                <article class="tool-card" data-motion-stagger>
+                  <div class="tool-card__head">
+                    <span class="tool-card__icon" aria-hidden="true"><svg class="icon"><use href="#i-trash"/></svg></span>
+                    <h4><code>delete_file</code></h4>
+                  </div>
+                  <p>Permanently deletes a single file inside the allowed root. Rejects directories, protected files, and ignored paths.</p>
+                  <p class="tool-card__meta"><span>single file</span><span>protected-path aware</span></p>
+                </article>
+                <article class="tool-card" data-motion-stagger>
+                  <div class="tool-card__head">
+                    <span class="tool-card__icon" aria-hidden="true"><svg class="icon"><use href="#i-arrow-right"/></svg></span>
+                    <h4><code>move_file</code></h4>
+                  </div>
+                  <p>Moves or renames a single file without overwriting an existing destination. Supports <code>create_parents=True</code> and Windows case-only renames.</p>
+                  <p class="tool-card__meta"><span>no overwrite</span><span>create_parents</span></p>
+                </article>
+                <article class="tool-card" data-motion-stagger>
+                  <div class="tool-card__head">
+                    <span class="tool-card__icon" aria-hidden="true"><svg class="icon"><use href="#i-copy"/></svg></span>
+                    <h4><code>copy_file</code></h4>
+                  </div>
+                  <p>Copies a single file within the project using temporary files for an atomic result. Never overwrites an existing file.</p>
+                  <p class="tool-card__meta"><span>atomic copy</span><span>no overwrite</span></p>
+                </article>
+                <article class="tool-card" data-motion-stagger>
+                  <div class="tool-card__head">
+                    <span class="tool-card__icon" aria-hidden="true"><svg class="icon"><use href="#i-replace"/></svg></span>
+                    <h4><code>replace_in_files</code></h4>
+                  </div>
+                  <p>Bulk search-and-replace across files. Preview with <code>dry_run=True</code>, then execute with <code>expected_replacements</code>. Supports regex back-references; skips binary, protected, and mixed-line-ending files.</p>
+                  <p class="tool-card__meta"><span>dry_run</span><span>expected_replacements</span><span>regex captures</span></p>
+                </article>
+              </div>
+              <p class="tool-note"><svg class="icon" aria-hidden="true"><use href="#i-lock"/></svg>Enabled with <code>ENABLE_WRITE_TOOLS=true</code>. Every write also respects <code>WRITE_ALLOWED_ROOTS</code>, <code>MAX_WRITE_SIZE_BYTES</code>, and <code>MAX_EDITS_PER_CALL</code>.</p>
+            </section>
+
+            <section class="tab-panel" id="panel-tools-git" role="tabpanel" aria-labelledby="tab-tools-git" data-tab-panel tabindex="0">
+              <header class="tool-panel__head">
+                <div>
+                  <span class="tag tag--signal">Opt-in</span>
+                  <h3>Git integration</h3>
+                </div>
+                <p>Safe version control over MCP. Read-only operations run freely; modifying and destructive operations are gated.</p>
+              </header>
+              <div class="tool-grid tool-grid--three">
+                <article class="tool-card" data-motion-stagger>
+                  <div class="tool-card__head">
+                    <span class="tool-card__icon" aria-hidden="true"><svg class="icon"><use href="#i-git"/></svg></span>
+                    <h4>Read tools</h4>
+                  </div>
+                  <p class="tool-card__level">No approval needed</p>
+                  <div class="tool-card__names">
+                    <code>git_status</code><code>git_diff</code><code>git_log</code><code>git_show</code><code>git_branch_list</code>
+                  </div>
+                  <p>Inspect the current branch and tracking state, changed or untracked files, working-tree and staged diffs, commit history and patches, and local branches. Aliases include <code>git_list_branches</code> and <code>git_branches</code>.</p>
+                </article>
+                <article class="tool-card" data-motion-stagger>
+                  <div class="tool-card__head">
+                    <span class="tool-card__icon" aria-hidden="true"><svg class="icon"><use href="#i-git"/></svg></span>
+                    <h4>Low-write tools</h4>
+                  </div>
+                  <p class="tool-card__level">Requires <code>ENABLE_WRITE_TOOLS=true</code></p>
+                  <div class="tool-card__names">
+                    <code>git_branch_create</code><code>git_switch</code>
+                  </div>
+                  <p>Create a branch (optionally checking it out) and switch branches. Switching is strictly blocked when tracked files have uncommitted modifications. Aliases: <code>git_create_branch</code>, <code>git_checkout</code>.</p>
+                </article>
+                <article class="tool-card" data-motion-stagger>
+                  <div class="tool-card__head">
+                    <span class="tool-card__icon" aria-hidden="true"><svg class="icon"><use href="#i-shield"/></svg></span>
+                    <h4>Dangerous gated tools</h4>
+                  </div>
+                  <p class="tool-card__level">Human approval required</p>
+                  <div class="tool-card__names">
+                    <code>git_merge</code><code>git_revert</code><code>git_restore</code><code>git_commit</code><code>git_push</code>
+                  </div>
+                  <p>Merge (auto-aborts on conflict), revert a commit, discard uncommitted changes, commit, and push without force. Each saves an emergency recovery ref under <code>refs/codescope/backup/</code> first, behind client elicitation or a console approval code.</p>
+                </article>
+              </div>
+              <p class="tool-note"><svg class="icon" aria-hidden="true"><use href="#i-shield"/></svg>Human-in-the-loop Git integrity: commits sign with your <code>user.name</code> / <code>user.email</code>, protected paths like <code>.env</code> and keys are filtered out, and pushes show the outgoing commits before authorization.</p>
+            </section>
+
+            <section class="tab-panel" id="panel-tools-verify" role="tabpanel" aria-labelledby="tab-tools-verify" data-tab-panel tabindex="0">
+              <header class="tool-panel__head">
+                <div>
+                  <span class="tag tag--signal">Opt-in</span>
+                  <h3>Automated verification</h3>
+                </div>
+                <p>Let an AI agent run pre-approved lint, build, and test checks — without ever exposing a shell.</p>
+              </header>
+              <div class="tool-grid">
+                <article class="tool-card" data-motion-stagger>
+                  <div class="tool-card__head">
+                    <span class="tool-card__icon" aria-hidden="true"><svg class="icon"><use href="#i-check"/></svg></span>
+                    <h4><code>list_checks</code></h4>
+                  </div>
+                  <p>Discover allowed checks defined in <code>.codescope.toml</code>, or auto-detected from <code>package.json</code>, <code>pyproject.toml</code>, <code>Cargo.toml</code>, or <code>go.mod</code>.</p>
+                  <p class="tool-card__meta"><span>.codescope.toml</span><span>auto-detection</span></p>
+                </article>
+                <article class="tool-card" data-motion-stagger>
+                  <div class="tool-card__head">
+                    <span class="tool-card__icon" aria-hidden="true"><svg class="icon"><use href="#i-terminal"/></svg></span>
+                    <h4><code>run_check</code></h4>
+                  </div>
+                  <p>Run one configured check by name — for example <code>lint</code>, <code>test</code>, or <code>build</code>. Returns pass/fail status, duration, and the tail of the output.</p>
+                  <p class="tool-card__meta"><span>single check</span><span>output tail</span></p>
+                </article>
+                <article class="tool-card" data-motion-stagger>
+                  <div class="tool-card__head">
+                    <span class="tool-card__icon" aria-hidden="true"><svg class="icon"><use href="#i-layers"/></svg></span>
+                    <h4><code>run_all_checks</code></h4>
+                  </div>
+                  <p>Run multiple or all configured checks in sequence, with <code>stop_on_failure=True</code> when a failure should halt the run.</p>
+                  <p class="tool-card__meta"><span>sequential</span><span>stop_on_failure</span></p>
+                </article>
+                <article class="tool-card" data-motion-stagger>
+                  <div class="tool-card__head">
+                    <span class="tool-card__icon" aria-hidden="true"><svg class="icon"><use href="#i-replace"/></svg></span>
+                    <h4>Integrated write verification</h4>
+                  </div>
+                  <p><code>write_file</code> and <code>edit_file</code> accept <code>verify=["lint", "test"]</code> and run the configured checks automatically after a change.</p>
+                  <p class="tool-card__meta"><span>write_file</span><span>edit_file</span><span>post-write checks</span></p>
+                </article>
+              </div>
+              <p class="tool-note"><svg class="icon" aria-hidden="true"><use href="#i-shield"/></svg>The LLM can never supply shell strings. Check definitions come strictly from <code>.codescope.toml</code>, which is protected from AI modification, and <code>{python}</code> resolves to your project virtualenv.</p>
+            </section>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section section--dark arch" id="architecture" aria-labelledby="arch-title">
+      <div class="container">
+        <div class="section-head section-head--split" data-reveal>
+          <div>
+            <p class="eyebrow eyebrow--inverse">Architecture &amp; flow</p>
+            <h2 id="arch-title">One request.<br>Five layers deep.</h2>
+          </div>
+          <p class="lead lead--inverse">From a cloud chat client to your local disk, every call crosses the ngrok tunnel, the FastMCP tool layer, and the security core before it touches a file.</p>
+        </div>
+
+        <div class="arch-grid">
+          <div class="arch-stack">
+            <p class="mono-label" data-reveal>Request path</p>
+            <ol class="layers" data-reveal="stagger">
+              <li class="layer">
+                <div class="layer__head">
+                  <span class="layer__num">01</span>
+                  <h3 class="layer__title">Client &amp; network</h3>
+                  <span class="layer__tag">HTTPS</span>
+                </div>
+                <p class="layer__desc">The cloud chat LLM sends Streamable HTTP / JSON-RPC to your public ngrok URL. The tunnel forwards it to the local FastMCP server on port 8000.</p>
+                <div class="layer__chips"><span>Claude</span><span>ChatGPT</span><span>Gemini</span><span>ngrok</span></div>
+              </li>
+              <li class="layer">
+                <div class="layer__head">
+                  <span class="layer__num">02</span>
+                  <h3 class="layer__title">MCP tools</h3>
+                  <span class="layer__tag">FastMCP</span>
+                </div>
+                <p class="layer__desc">Tool wrapper endpoints expose the read toolset, plus any opt-in write, Git, and verification tools.</p>
+                <div class="layer__chips"><span>list_directory_tree</span><span>search_files</span><span>get_file_metadata</span><span>read_file</span><span>read_multiple_files</span><span>+ opt-in tools</span></div>
+              </li>
+              <li class="layer">
+                <div class="layer__head">
+                  <span class="layer__num">03</span>
+                  <h3 class="layer__title">Services</h3>
+                  <span class="layer__tag">Logic</span>
+                </div>
+                <p class="layer__desc">Each tool delegates to a focused service that builds the result for the requested path, query, or line range.</p>
+                <div class="layer__chips"><span>TreeService</span><span>SearchService</span><span>MetadataService</span><span>ReadService</span></div>
+              </li>
+              <li class="layer">
+                <div class="layer__head">
+                  <span class="layer__num">04</span>
+                  <h3 class="layer__title">Core security &amp; analysis</h3>
+                  <span class="layer__tag">Firewall</span>
+                </div>
+                <p class="layer__desc">Every path, pattern, and byte is checked before a result leaves the server: containment and symlink policy, ignore rules, binary detection, language mapping, and token estimation.</p>
+                <div class="layer__chips"><span>PathSecurity</span><span>IgnoreManager</span><span>FileClassifier</span><span>TokenEstimator</span></div>
+              </li>
+              <li class="layer">
+                <div class="layer__head">
+                  <span class="layer__num">05</span>
+                  <h3 class="layer__title">Local storage</h3>
+                  <span class="layer__tag">Disk</span>
+                </div>
+                <p class="layer__desc">Your local project filesystem — reachable only through allowlisted roots, with protected paths kept off-limits.</p>
+                <div class="layer__chips"><span>READ_ALLOWED_ROOTS</span><span>WRITE_ALLOWED_ROOTS</span><span>protected paths</span></div>
+              </li>
+            </ol>
+          </div>
+
+          <div class="discovery" data-discovery data-reveal="up">
+            <div class="discovery__head">
+              <div>
+                <p class="mono-label">Layered discovery</p>
+                <h3>Cheap <span aria-hidden="true">→</span> expensive context.</h3>
+              </div>
+              <p>LLMs interact with CodeScope progressively, spending the fewest tokens that answer the question.</p>
+            </div>
+
+            <div class="phase-tabs" role="tablist" aria-label="Layered discovery phases">
+              <button class="phase-tab is-active" id="phase-tab-explore" type="button" role="tab" aria-selected="true" aria-controls="phase-panel-explore"><span>01</span>Explore</button>
+              <button class="phase-tab" id="phase-tab-search" type="button" role="tab" aria-selected="false" aria-controls="phase-panel-search" tabindex="-1"><span>02</span>Search</button>
+              <button class="phase-tab" id="phase-tab-inspect" type="button" role="tab" aria-selected="false" aria-controls="phase-panel-inspect" tabindex="-1"><span>03</span>Inspect</button>
+              <button class="phase-tab" id="phase-tab-read" type="button" role="tab" aria-selected="false" aria-controls="phase-panel-read" tabindex="-1"><span>04</span>Read</button>
+            </div>
+
+            <div class="phase-meter" aria-hidden="true">
+              <span>cheap</span>
+              <span class="phase-meter__track"><span class="phase-meter__fill" data-phase-fill></span></span>
+              <span>expensive</span>
+            </div>
+
+            <div class="terminal">
+              <div class="terminal__bar">
+                <span class="window-dots" aria-hidden="true"><i></i><i></i><i></i></span>
+                <span class="terminal__title" data-phase-title>phase-01 / explore</span>
+                <span class="terminal__badge">JSON-RPC</span>
+              </div>
+              <div class="terminal__body">
+                <div class="phase-panel is-active" id="phase-panel-explore" role="tabpanel" aria-labelledby="phase-tab-explore" data-phase-panel data-phase-title="phase-01 / explore" tabindex="0">
+                  <div class="terminal__call"><span class="t-comment">// Phase 1 — high-level exploration</span><br><span class="t-fn">list_directory_tree</span>(<span class="t-key">project_path</span>=<span class="t-str">"."</span>, <span class="t-key">max_depth</span>=<span class="t-num">2</span>)</div>
+                  <pre class="terminal__out" tabindex="0">app/
+├─ api/           routes.py      ≈340 tokens
+├─ services/      database.py    ≈420 tokens
+└─ main.py                       ≈120 tokens</pre>
+                  <p class="terminal__note"><span class="status-dot status-dot--signal" aria-hidden="true"></span>Filtered tree with token estimates. Ignored paths never enter the prompt.</p>
+                </div>
+                <div class="phase-panel" id="phase-panel-search" role="tabpanel" aria-labelledby="phase-tab-search" data-phase-panel data-phase-title="phase-02 / search" tabindex="0">
+                  <div class="terminal__call"><span class="t-comment">// Phase 2 — targeted search</span><br><span class="t-fn">search_files</span>(<span class="t-key">query</span>=<span class="t-str">"def get_db"</span>, <span class="t-key">search_type</span>=<span class="t-str">"content"</span>)</div>
+                  <pre class="terminal__out" tabindex="0">services/database.py
+  18: def get_db():
+  27: def get_db_url() -&gt; str:
+tests/test_database.py
+  12: def get_db_fixture():</pre>
+                  <p class="terminal__note"><span class="status-dot status-dot--signal" aria-hidden="true"></span>Paginated matches with line numbers and snippets — only the files that match.</p>
+                </div>
+                <div class="phase-panel" id="phase-panel-inspect" role="tabpanel" aria-labelledby="phase-tab-inspect" data-phase-panel data-phase-title="phase-03 / inspect" tabindex="0">
+                  <div class="terminal__call"><span class="t-comment">// Phase 3 — inspect before reading</span><br><span class="t-fn">get_file_metadata</span>(<span class="t-key">file_path</span>=<span class="t-str">"services/database.py"</span>)</div>
+                  <pre class="terminal__out" tabindex="0">{
+  "size": 1420,
+  "language": "python",
+  "is_binary": false,
+  "tokens": "≈350"
+}</pre>
+                  <p class="terminal__note"><span class="status-dot status-dot--signal" aria-hidden="true"></span>Metadata without the file body — size, language, binary status, and token cost.</p>
+                </div>
+                <div class="phase-panel" id="phase-panel-read" role="tabpanel" aria-labelledby="phase-tab-read" data-phase-panel data-phase-title="phase-04 / read" tabindex="0">
+                  <div class="terminal__call"><span class="t-comment">// Phase 4 — targeted, paginated read</span><br><span class="t-fn">read_file</span>(<span class="t-key">file_path</span>=<span class="t-str">"services/database.py"</span>, <span class="t-key">offset</span>=<span class="t-num">0</span>, <span class="t-key">limit</span>=<span class="t-num">60</span>)</div>
+                  <pre class="terminal__out" tabindex="0">01 | from sqlalchemy import create_engine
+02 | from sqlalchemy.orm import sessionmaker
+03 |
+04 | engine = create_engine(settings.database_url)
+...</pre>
+                  <p class="terminal__note"><span class="status-dot status-dot--signal" aria-hidden="true"></span>Only the lines needed, plus a SHA-256 content hash for safe follow-up edits.</p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <p class="arch-foot" data-reveal><span>cloud chat</span><b>→</b><span>ngrok https</span><b>→</b><span>FastMCP /mcp</span><b>→</b><span>tool</span><b>→</b><span>service</span><b>→</b><span>core</span><b>→</b><span>filesystem</span></p>
+      </div>
+    </section>
+
+    <section class="section setup" id="setup" aria-labelledby="setup-title">
+      <div class="container">
+        <div class="section-head" data-reveal>
+          <p class="eyebrow">Getting started</p>
+          <h2 id="setup-title">From clone to cloud-connected.</h2>
+          <p class="lead">Python 3.10+ and Git are the only prerequisites. Install dependencies, set your allowlisted roots, start the FastMCP server, and expose port 8000 with ngrok.</p>
+        </div>
+
+        <div class="setup-grid">
+          <ol class="steps">
+            <li class="step" data-reveal>
+              <span class="step__num" aria-hidden="true">01</span>
+              <div class="step__body">
+                <h3>Clone the repository</h3>
+                <p>Grab the project and move into its root directory.</p>
+                <div class="code" data-code>
+                  <div class="code__head">
+                    <span class="code__lang">bash</span>
+                    <button class="copy-btn" type="button" data-copy><svg class="icon icon--copy" aria-hidden="true"><use href="#i-copy"/></svg><svg class="icon icon--done" aria-hidden="true"><use href="#i-check"/></svg><span class="copy-btn__label">Copy</span></button>
+                  </div>
+                  <pre tabindex="0"><code>git clone https://github.com/Manthan29-code/CodeScope-MCP.git
+cd "CodeScope MCP"</code></pre>
+                </div>
+              </div>
+            </li>
+            <li class="step" data-reveal>
+              <span class="step__num" aria-hidden="true">02</span>
+              <div class="step__body">
+                <h3>Create &amp; activate a virtual environment</h3>
+                <p>Keep CodeScope’s dependencies isolated from your system Python.</p>
+                <div data-tabs>
+                  <div class="tabs tabs--compact" role="tablist" aria-label="Virtual environment commands">
+                    <button class="tab is-active" id="tab-venv-win" type="button" role="tab" aria-selected="true" aria-controls="panel-venv-win">Windows PowerShell</button>
+                    <button class="tab" id="tab-venv-unix" type="button" role="tab" aria-selected="false" aria-controls="panel-venv-unix" tabindex="-1">macOS / Linux</button>
+                  </div>
+                  <div class="tab-panel is-active venv-panel" id="panel-venv-win" role="tabpanel" aria-labelledby="tab-venv-win" data-tab-panel tabindex="0">
+                    <div class="code" data-code>
+                      <div class="code__head">
+                        <span class="code__lang">powershell</span>
+                        <button class="copy-btn" type="button" data-copy><svg class="icon icon--copy" aria-hidden="true"><use href="#i-copy"/></svg><svg class="icon icon--done" aria-hidden="true"><use href="#i-check"/></svg><span class="copy-btn__label">Copy</span></button>
+                      </div>
+                      <pre tabindex="0"><code>python -m venv venv
+.\venv\Scripts\Activate.ps1</code></pre>
+                    </div>
+                  </div>
+                  <div class="tab-panel venv-panel" id="panel-venv-unix" role="tabpanel" aria-labelledby="tab-venv-unix" data-tab-panel tabindex="0">
+                    <div class="code" data-code>
+                      <div class="code__head">
+                        <span class="code__lang">bash</span>
+                        <button class="copy-btn" type="button" data-copy><svg class="icon icon--copy" aria-hidden="true"><use href="#i-copy"/></svg><svg class="icon icon--done" aria-hidden="true"><use href="#i-check"/></svg><span class="copy-btn__label">Copy</span></button>
+                      </div>
+                      <pre tabindex="0"><code>python3 -m venv venv
+source venv/bin/activate</code></pre>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </li>
+            <li class="step" data-reveal>
+              <span class="step__num" aria-hidden="true">03</span>
+              <div class="step__body">
+                <h3>Install dependencies</h3>
+                <div class="code" data-code>
+                  <div class="code__head">
+                    <span class="code__lang">bash</span>
+                    <button class="copy-btn" type="button" data-copy><svg class="icon icon--copy" aria-hidden="true"><use href="#i-copy"/></svg><svg class="icon icon--done" aria-hidden="true"><use href="#i-check"/></svg><span class="copy-btn__label">Copy</span></button>
+                  </div>
+                  <pre tabindex="0"><code>pip install -r requirements.txt</code></pre>
+                </div>
+              </div>
+            </li>
+            <li class="step" data-reveal>
+              <span class="step__num" aria-hidden="true">04</span>
+              <div class="step__body">
+                <h3>Create your <code>.env</code></h3>
+                <p>Start from the example template, then set your server options and allowlisted roots. A sample configuration is on the right.</p>
+                <div class="code" data-code>
+                  <div class="code__head">
+                    <span class="code__lang">bash</span>
+                    <button class="copy-btn" type="button" data-copy><svg class="icon icon--copy" aria-hidden="true"><use href="#i-copy"/></svg><svg class="icon icon--done" aria-hidden="true"><use href="#i-check"/></svg><span class="copy-btn__label">Copy</span></button>
+                  </div>
+                  <pre tabindex="0"><code>cp .env.example .env</code></pre>
+                </div>
+              </div>
+            </li>
+            <li class="step" data-reveal>
+              <span class="step__num" aria-hidden="true">05</span>
+              <div class="step__body">
+                <h3>Start the server</h3>
+                <p>FastMCP serves on <code>http://127.0.0.1:8000</code> with the MCP endpoint at <code>http://127.0.0.1:8000/mcp</code>.</p>
+                <div class="code" data-code>
+                  <div class="code__head">
+                    <span class="code__lang">bash</span>
+                    <button class="copy-btn" type="button" data-copy><svg class="icon icon--copy" aria-hidden="true"><use href="#i-copy"/></svg><svg class="icon icon--done" aria-hidden="true"><use href="#i-check"/></svg><span class="copy-btn__label">Copy</span></button>
+                  </div>
+                  <pre tabindex="0"><code>python main.py</code></pre>
+                </div>
+              </div>
+            </li>
+          </ol>
+
+          <aside class="env-card" aria-label="Sample .env configuration">
+            <div class="env-card__head">
+              <span class="mono-label">.env</span>
+              <span class="tag">Sample configuration</span>
+            </div>
+            <div class="code" data-code>
+              <div class="code__head">
+                <span class="code__lang">dotenv</span>
+                <button class="copy-btn" type="button" data-copy><svg class="icon icon--copy" aria-hidden="true"><use href="#i-copy"/></svg><svg class="icon icon--done" aria-hidden="true"><use href="#i-check"/></svg><span class="copy-btn__label">Copy</span></button>
+              </div>
+              <pre tabindex="0"><code><span class="tok-c"># Server settings</span>
+HOST=127.0.0.1
+PORT=8000
+DEFAULT_PROJECT_PATH=.
+MAX_FILE_SIZE_BYTES=10485760      <span class="tok-c"># 10 MB limit</span>
+MAX_LINES_PER_READ=1000
+ALLOW_SYMLINKS=false
+
+<span class="tok-c"># Access control — fail-closed allowlists</span>
+ALLOWED_PROJECT_ROOTS=C:\MyProject
+READ_ALLOWED_ROOTS=C:\MyProject
+
+<span class="tok-c"># Write operations — opt-in</span>
+ENABLE_WRITE_TOOLS=true
+WRITE_ALLOWED_ROOTS=C:\MyProject
+MAX_WRITE_SIZE_BYTES=1000000
+MAX_EDITS_PER_CALL=50
+MAX_DIFF_CHARS=50000
+BLOCK_WRITES_TO_IGNORED=true
+MAX_FILES_PER_REPLACE=100
+REGEX_TIMEOUT_SECONDS=2.0
+MAX_REGEX_PATTERN_LENGTH=500</code></pre>
+            </div>
+            <div class="callout callout--signal">
+              <svg class="icon callout__icon" aria-hidden="true"><use href="#i-lock"/></svg>
+              <div>
+                <p class="callout__title">Fail-closed security gates</p>
+                <p>Read and write tools refuse requests if <code>READ_ALLOWED_ROOTS</code> (or <code>ALLOWED_PROJECT_ROOTS</code>) is empty or if <code>project_path</code> falls outside an allowlisted folder. <code>WRITE_ALLOWED_ROOTS</code> guards every write tool the same way.</p>
+              </div>
+            </div>
+          </aside>
+        </div>
+
+        <div class="expose" data-reveal="up">
+          <div class="expose__copy">
+            <p class="eyebrow eyebrow--inverse">Expose the endpoint</p>
+            <h3>Run a tunnel. Append <code>/mcp</code></h3>
+            <p>Start ngrok in a second terminal and forward port <code>8000</code>. Copy the HTTPS forwarding address and always append <code>/mcp</code> — the base URL returns <code>404 Not Found</code> because FastMCP’s Streamable HTTP handler listens exclusively at <code>/mcp</code>.</p>
+            <details class="details">
+              <summary>Install ngrok &amp; add your authtoken <svg class="icon" aria-hidden="true"><use href="#i-chevron-down"/></svg></summary>
+              <div class="details__body">
+                <div class="code" data-code>
+                  <div class="code__head">
+                    <span class="code__lang">shell</span>
+                    <button class="copy-btn" type="button" data-copy><svg class="icon icon--copy" aria-hidden="true"><use href="#i-copy"/></svg><svg class="icon icon--done" aria-hidden="true"><use href="#i-check"/></svg><span class="copy-btn__label">Copy</span></button>
+                  </div>
+                  <pre tabindex="0"><code># Windows (Winget / Chocolatey)
+winget install ngrok.ngrok
+choco install ngrok
+
+# macOS (Homebrew)
+brew install ngrok/ngrok/ngrok
+
+# Linux (Snap)
+snap install ngrok</code></pre>
+                </div>
+                <p>Or download the standalone binary from <a href="https://ngrok.com/download" target="_blank" rel="noopener noreferrer">ngrok.com/download</a>, sign up at <a href="https://dashboard.ngrok.com" target="_blank" rel="noopener noreferrer">dashboard.ngrok.com</a>, then register your token:</p>
+                <div class="code" data-code>
+                  <div class="code__head">
+                    <span class="code__lang">bash</span>
+                    <button class="copy-btn" type="button" data-copy><svg class="icon icon--copy" aria-hidden="true"><use href="#i-copy"/></svg><svg class="icon icon--done" aria-hidden="true"><use href="#i-check"/></svg><span class="copy-btn__label">Copy</span></button>
+                  </div>
+                  <pre tabindex="0"><code>ngrok config add-authtoken &lt;YOUR_NGROK_AUTHTOKEN&gt;</code></pre>
+                </div>
+              </div>
+            </details>
+          </div>
+          <div class="expose__term">
+            <div class="terminal">
+              <div class="terminal__bar">
+                <span class="window-dots" aria-hidden="true"><i></i><i></i><i></i></span>
+                <span class="terminal__title">two terminals</span>
+                <span class="terminal__badge">local + tunnel</span>
+              </div>
+              <pre class="terminal__out" tabindex="0"><span class="t-comment"># Terminal 1 — start the server</span>
+$ python main.py
+<span class="t-ok">INFO:</span>     Uvicorn running on http://127.0.0.1:8000
+
+<span class="t-comment"># Terminal 2 — forward port 8000</span>
+$ ngrok http 8000
+<span class="t-ok">Forwarding</span>    https://a1b2-c3d4.ngrok-free.app -&gt; http://localhost:8000
+
+<span class="t-comment"># Public MCP endpoint — always append /mcp</span>
+https://a1b2-c3d4.ngrok-free.app/mcp</pre>
+            </div>
+          </div>
+        </div>
+
+        <div class="sizing" id="sizing" data-reveal="up">
+          <div class="sizing__head">
+            <div>
+              <p class="mono-label">Configuration</p>
+              <h3>Quick project sizing reference</h3>
+            </div>
+            <p>Every limit lives in <code>.env</code>. Start from the medium defaults and size up or down for your repository.</p>
+          </div>
+          <section class="table-wrap" tabindex="0" aria-label="Project sizing table">
+            <table class="data-table">
+              <caption class="sr-only">Recommended environment limits for small, medium, and large projects</caption>
+              <thead>
+                <tr>
+                  <th scope="col">Setting</th>
+                  <th scope="col">Small project (&lt;100 files)</th>
+                  <th scope="col">Medium project (default)</th>
+                  <th scope="col">Large monorepo (1,500+ files)</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr><th scope="row"><code>MAX_FILE_SIZE_BYTES</code></th><td><code>2097152</code> (2 MB)</td><td><code>5242880</code> (5 MB)</td><td><code>10485760</code> (10 MB)</td></tr>
+                <tr><th scope="row"><code>MAX_LINES_PER_READ</code></th><td>500 lines</td><td>1000 lines</td><td>2000–3000 lines</td></tr>
+                <tr><th scope="row"><code>MAX_WRITE_SIZE_BYTES</code></th><td><code>500000</code> (500 KB)</td><td><code>1000000</code> (1 MB)</td><td><code>3000000</code>–<code>5000000</code> (3–5 MB)</td></tr>
+                <tr><th scope="row"><code>MAX_EDITS_PER_CALL</code></th><td>20 edits</td><td>50 edits</td><td>100 edits</td></tr>
+                <tr><th scope="row"><code>MAX_DIFF_CHARS</code></th><td>20000 chars</td><td>50000 chars</td><td>100000 chars</td></tr>
+                <tr><th scope="row"><code>MAX_FILES_PER_REPLACE</code></th><td>25 files</td><td>100 files</td><td>300 files</td></tr>
+                <tr><th scope="row"><code>REGEX_TIMEOUT_SECONDS</code></th><td>1.0 s</td><td>2.0 s</td><td>3.0–4.0 s</td></tr>
+                <tr><th scope="row"><code>MAX_REGEX_PATTERN_LENGTH</code></th><td>300 chars</td><td>500 chars</td><td>1000 chars</td></tr>
+              </tbody>
+            </table>
+          </section>
+          <p class="sizing__foot">For an in-depth breakdown of every setting, security implication, and sizing preset, see <a href="https://github.com/Manthan29-code/CodeScope-MCP" target="_blank" rel="noopener noreferrer">CONFIGURATION_GUIDE.md in the repository <svg class="icon" aria-hidden="true"><use href="#i-arrow-up-right"/></svg></a>.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="section section--surface docs docs--guide" id="guide" aria-labelledby="guide-title">
+      <div class="container">
+        <header class="docs__header" data-reveal>
+          <div class="docs__kicker">
+            <p class="eyebrow">Guide</p>
+            <span class="tag tag--cobalt">Remote MCP connectors</span>
+          </div>
+          <h2 id="guide-title">Connect CodeScope to Claude, ChatGPT &amp; Gemini.</h2>
+          <p class="lead">Step-by-step setup for connecting CodeScope MCP to cloud chat LLMs via Streamable HTTP and ngrok — then using it without wasting context.</p>
+        </header>
+
+        <div class="docs__grid">
+          <aside class="docs__toc" aria-label="Guide contents">
+            <p class="mono-label">On this page</p>
+            <nav class="toc-nav" data-toc aria-label="Guide sections">
+              <a href="#guide-prereqs" class="is-active">Prerequisites</a>
+              <a href="#guide-auth">Authentication</a>
+              <a href="#guide-clients">Connect a client</a>
+              <a href="#guide-prompts">Chat prompts</a>
+              <a href="#guide-rule">Execution rule</a>
+              <a href="#guide-security">Security checklist</a>
+              <a href="#guide-fixes">Quick fixes</a>
+            </nav>
+          </aside>
+
+          <div class="docs__body">
+            <section class="doc-block" id="guide-prereqs" data-doc-section>
+              <h3>Prerequisites &amp; public endpoint</h3>
+              <p>Ensure your server is running and tunneled before configuring any chat connector.</p>
+              <ol class="prereq-grid">
+                <li class="prereq" data-motion-reveal>
+                  <span class="prereq__num">Step 01</span>
+                  <h4>Start CodeScope MCP locally</h4>
+                  <p>In your project directory:</p>
+                  <div class="code" data-code>
+                    <div class="code__head">
+                      <span class="code__lang">bash</span>
+                      <button class="copy-btn" type="button" data-copy><svg class="icon icon--copy" aria-hidden="true"><use href="#i-copy"/></svg><svg class="icon icon--done" aria-hidden="true"><use href="#i-check"/></svg><span class="copy-btn__label">Copy</span></button>
+                    </div>
+                    <pre tabindex="0"><code>python main.py</code></pre>
+                  </div>
+                  <p class="prereq__out">Expected: <code>Uvicorn running on http://127.0.0.1:8000</code></p>
+                </li>
+                <li class="prereq" data-motion-reveal data-motion-delay="0.06">
+                  <span class="prereq__num">Step 02</span>
+                  <h4>Launch the ngrok HTTP tunnel</h4>
+                  <p>In a second terminal window:</p>
+                  <div class="code" data-code>
+                    <div class="code__head">
+                      <span class="code__lang">bash</span>
+                      <button class="copy-btn" type="button" data-copy><svg class="icon icon--copy" aria-hidden="true"><use href="#i-copy"/></svg><svg class="icon icon--done" aria-hidden="true"><use href="#i-check"/></svg><span class="copy-btn__label">Copy</span></button>
+                    </div>
+                    <pre tabindex="0"><code>ngrok http 8000</code></pre>
+                  </div>
+                  <p class="prereq__out">Forwarding: <code>https://a1b2-c3d4.ngrok-free.app -&gt; http://localhost:8000</code></p>
+                </li>
+                <li class="prereq" data-motion-reveal data-motion-delay="0.12">
+                  <span class="prereq__num">Step 03</span>
+                  <h4>Copy your public MCP endpoint</h4>
+                  <p>Always append <code>/mcp</code> to the ngrok URL:</p>
+                  <div class="code" data-code>
+                    <div class="code__head">
+                      <span class="code__lang">endpoint</span>
+                      <button class="copy-btn" type="button" data-copy><svg class="icon icon--copy" aria-hidden="true"><use href="#i-copy"/></svg><svg class="icon icon--done" aria-hidden="true"><use href="#i-check"/></svg><span class="copy-btn__label">Copy</span></button>
+                    </div>
+                    <pre tabindex="0"><code>https://&lt;subdomain&gt;.ngrok-free.app/mcp</code></pre>
+                  </div>
+                  <p class="prereq__out">Example: <code>https://a1b2-c3d4.ngrok-free.app/mcp</code></p>
+                </li>
+              </ol>
+
+              <div class="callout callout--warning" data-motion-reveal>
+                <svg class="icon callout__icon" aria-hidden="true"><use href="#i-alert"/></svg>
+                <div>
+                  <p class="callout__title">Always append <code>/mcp</code></p>
+                  <p>Accessing the base URL (<code>https://a1b2-c3d4.ngrok-free.app/</code>) returns <code>404 Not Found</code>. FastMCP’s Streamable HTTP handler listens exclusively at the <code>/mcp</code> path.</p>
+                </div>
+              </div>
+            </section>
+
+            <section class="doc-block" id="guide-auth" data-doc-section>
+              <h3>Authentication: keep “No authentication” in every setup</h3>
+              <div class="auth-panel" data-motion-reveal>
+                <div class="auth-panel__copy">
+                  <p>CodeScope MCP runs <strong>without an authentication layer</strong> — it does not require API keys, bearer tokens, or OAuth passwords. Host security is enforced through:</p>
+                  <ol class="doc-list">
+                    <li>Your private, ephemeral ngrok tunnel URL.</li>
+                    <li>Strict server-side filesystem boundaries: <code>ALLOWED_PROJECT_ROOTS</code>, <code>READ_ALLOWED_ROOTS</code>, and <code>WRITE_ALLOWED_ROOTS</code>.</li>
+                  </ol>
+                  <p class="auth-panel__warn"><svg class="icon" aria-hidden="true"><use href="#i-alert"/></svg><span>For Claude, ChatGPT, and Google Gemini: <strong>always choose “No authentication” (or “None”)</strong>. Selecting Bearer Token, OAuth, or Basic Auth will make the handshake fail.</span></p>
+                </div>
+                <div class="auth-panel__stamp" aria-hidden="true">
+                  <span>Authentication</span>
+                  <strong>None</strong>
+                  <em>no keys · no tokens · no oauth</em>
+                </div>
+              </div>
+            </section>
+
+            <section class="doc-block" id="guide-clients" data-doc-section>
+              <h3>Connect your cloud chat client</h3>
+              <p>Pick the client you want to connect. Every walkthrough uses the same public endpoint and the same “No authentication” setting.</p>
+
+              <div data-tabs>
+                <div class="tabs" role="tablist" aria-label="Cloud chat client">
+                  <button class="tab is-active" id="tab-client-claude" type="button" role="tab" aria-selected="true" aria-controls="panel-client-claude">Claude</button>
+                  <button class="tab" id="tab-client-chatgpt" type="button" role="tab" aria-selected="false" aria-controls="panel-client-chatgpt" tabindex="-1">ChatGPT</button>
+                  <button class="tab" id="tab-client-gemini" type="button" role="tab" aria-selected="false" aria-controls="panel-client-gemini" tabindex="-1">Gemini</button>
+                </div>
+
+                <div class="tab-panel client-panel is-active" id="panel-client-claude" role="tabpanel" aria-labelledby="tab-client-claude" data-tab-panel tabindex="0">
+                  <div class="client-grid">
+                    <div class="client-steps">
+                      <p class="official-link">Official documentation: <a href="https://support.anthropic.com/en/articles/11175166-getting-started-with-custom-connectors-using-remote-mcp" target="_blank" rel="noopener noreferrer">Anthropic — Remote MCP connectors <svg class="icon" aria-hidden="true"><use href="#i-arrow-up-right"/></svg></a></p>
+                      <p class="client-note">Custom remote connectors in Claude are available on eligible paid plans (Claude Pro, Team, and Enterprise).</p>
+                      <ol class="doc-steps">
+                        <li data-motion-stagger>
+                          <h4>Open Claude</h4>
+                          <p>Navigate to <a href="https://claude.ai/" target="_blank" rel="noopener noreferrer">claude.ai</a> and sign in to your paid account.</p>
+                        </li>
+                        <li data-motion-stagger>
+                          <h4>Open Settings → Connectors</h4>
+                          <p>Click your profile icon in the lower-left corner and select <strong>Settings</strong>. Navigate to the <strong>Connectors</strong> (or <strong>Integrations</strong>) tab, then click <strong>Add custom connector</strong>.</p>
+                        </li>
+                        <li data-motion-stagger>
+                          <h4>Enter your MCP details</h4>
+                          <p>Connector name: <code>CodeScope MCP</code>. Remote MCP server URL: <code>https://&lt;your-subdomain&gt;.ngrok-free.app/mcp</code> (for example <code>https://a1b2-c3d4.ngrok-free.app/mcp</code>). Leave Authentication as <strong>None / No authentication</strong> and click <strong>Add</strong> to validate and save.</p>
+                        </li>
+                        <li data-motion-stagger>
+                          <h4>Connect and enable tools</h4>
+                          <p>Complete any on-screen confirmation checks. Claude queries the <code>/mcp</code> endpoint and auto-discovers all available CodeScope tools — <code>list_directory_tree</code>, <code>read_file</code>, <code>search_files</code>, <code>edit_file</code>, and the rest.</p>
+                        </li>
+                        <li data-motion-stagger>
+                          <h4>Use CodeScope in chat</h4>
+                          <p>Start a new chat, open the <strong>Search and tools</strong> panel, make sure <strong>CodeScope MCP</strong> is enabled, and select the tools you want Claude to use.</p>
+                        </li>
+                      </ol>
+                    </div>
+                    <aside class="connect-card" aria-label="Example Claude connector settings" data-motion-reveal>
+                      <div class="connect-card__head">
+                        <span class="mono-label">Settings → Connectors</span>
+                        <h4>Add custom connector</h4>
+                      </div>
+                      <div class="connect-card__body">
+                        <div class="connect-field">
+                          <span class="connect-field__label">Connector name</span>
+                          <code class="connect-field__value">CodeScope MCP</code>
+                        </div>
+                        <div class="connect-field">
+                          <span class="connect-field__label">Remote MCP server URL</span>
+                          <code class="connect-field__value">https://a1b2-c3d4.ngrok-free.app/mcp</code>
+                        </div>
+                        <div class="connect-field connect-field--auth">
+                          <span class="connect-field__label">Authentication</span>
+                          <strong class="connect-field__value">None / No authentication</strong>
+                          <span class="tag tag--signal">Keep this</span>
+                        </div>
+                      </div>
+                      <div class="connect-card__foot"><span>Add connector</span><svg class="icon" aria-hidden="true"><use href="#i-arrow-right"/></svg><span>discovers tools</span></div>
+                    </aside>
+                  </div>
+                </div>
+
+                <div class="tab-panel client-panel" id="panel-client-chatgpt" role="tabpanel" aria-labelledby="tab-client-chatgpt" data-tab-panel tabindex="0">
+                  <div class="client-grid">
+                    <div class="client-steps">
+                      <p class="official-link">Official documentation: <a href="https://help.openai.com/en/articles/12584461-connecting-custom-mcp-servers-in-chatgpt" target="_blank" rel="noopener noreferrer">OpenAI — Connecting custom MCP servers in ChatGPT <svg class="icon" aria-hidden="true"><use href="#i-arrow-up-right"/></svg></a></p>
+                      <p class="client-note">Custom MCP servers are added from ChatGPT’s <strong>Settings → Apps</strong> page.</p>
+                      <ol class="doc-steps">
+                        <li data-motion-stagger>
+                          <h4>Open ChatGPT Settings</h4>
+                          <p>Open <a href="https://chatgpt.com/" target="_blank" rel="noopener noreferrer">chatgpt.com</a> and go to <strong>Settings → Apps</strong> (or your Workspace App Configuration if you use an Enterprise account).</p>
+                        </li>
+                        <li data-motion-stagger>
+                          <h4>Add a custom MCP server</h4>
+                          <p>Click <strong>Add custom MCP server</strong> (or <strong>New MCP Connection</strong>).</p>
+                        </li>
+                        <li data-motion-stagger>
+                          <h4>Fill in the connection form</h4>
+                          <p>Name: <code>CodeScope MCP</code>. Connection: select <strong>Server URL</strong> and enter <code>https://&lt;your-subdomain&gt;.ngrok-free.app/mcp</code> (for example <code>https://steadier-written-alienable.ngrok-free.dev/mcp</code>). Authentication: <strong>No authentication</strong>. Check <strong>“I understand and want to continue”</strong>, then click <strong>Create as a plugin</strong> (or <strong>Add</strong>).</p>
+                        </li>
+                        <li data-motion-stagger>
+                          <h4>Test and enable tools</h4>
+                          <p>Review the connection and confirm the discovered tools. ChatGPT pings the endpoint and lists its registered capabilities.</p>
+                        </li>
+                        <li data-motion-stagger>
+                          <h4>Verify before writing</h4>
+                          <p>Ask ChatGPT to inspect your project before any write operation — for example: <em>“Use CodeScope to list the directory tree of this project.”</em></p>
+                        </li>
+                      </ol>
+                    </div>
+                    <aside class="connect-card" aria-label="Example ChatGPT connector settings" data-motion-reveal>
+                      <div class="connect-card__head">
+                        <span class="mono-label">Settings → Apps</span>
+                        <h4>Add custom MCP server</h4>
+                      </div>
+                      <div class="connect-card__body">
+                        <div class="connect-field">
+                          <span class="connect-field__label">Name</span>
+                          <code class="connect-field__value">CodeScope MCP</code>
+                        </div>
+                        <div class="connect-field">
+                          <span class="connect-field__label">Connection — Server URL</span>
+                          <code class="connect-field__value">https://steadier-written-alienable.ngrok-free.dev/mcp</code>
+                        </div>
+                        <div class="connect-field connect-field--auth">
+                          <span class="connect-field__label">Authentication</span>
+                          <strong class="connect-field__value">No authentication</strong>
+                          <span class="tag tag--signal">Keep this</span>
+                        </div>
+                        <div class="connect-field connect-field--risk">
+                          <span class="connect-field__label">Risk confirmation</span>
+                          <span class="connect-field__value"><span class="connect-check" aria-hidden="true"><svg class="icon"><use href="#i-check"/></svg></span>I understand and want to continue</span>
+                        </div>
+                      </div>
+                      <div class="connect-card__foot"><span>Create as a plugin</span><svg class="icon" aria-hidden="true"><use href="#i-arrow-right"/></svg><span>discovers tools</span></div>
+                    </aside>
+                  </div>
+                </div>
+
+                <div class="tab-panel client-panel" id="panel-client-gemini" role="tabpanel" aria-labelledby="tab-client-gemini" data-tab-panel tabindex="0">
+                  <div class="client-grid">
+                    <div class="client-steps">
+                      <p class="client-note client-note--top">For Google accounts with custom app integration and MCP connector preview enabled at <a href="https://gemini.google.com/" target="_blank" rel="noopener noreferrer">gemini.google.com</a>.</p>
+                      <ol class="doc-steps">
+                        <li data-motion-stagger>
+                          <h4>Open Gemini Web</h4>
+                          <p>Navigate to <a href="https://gemini.google.com/" target="_blank" rel="noopener noreferrer">gemini.google.com</a> and sign in.</p>
+                        </li>
+                        <li data-motion-stagger>
+                          <h4>Open Connected Apps</h4>
+                          <p>Click <strong>Settings</strong> (the gear icon) in the sidebar or bottom menu and select <strong>Connected Apps</strong> (or <strong>Personal Intelligence → Connected Apps</strong>).</p>
+                        </li>
+                        <li data-motion-stagger>
+                          <h4>Add a custom MCP server</h4>
+                          <p>Click <strong>Custom apps</strong>, then <strong>Add a custom app / MCP Server</strong>.</p>
+                        </li>
+                        <li data-motion-stagger>
+                          <h4>Enter your connection details</h4>
+                          <p>App / Server Name: <code>CodeScope MCP</code>. MCP Server URL: <code>https://&lt;your-subdomain&gt;.ngrok-free.app/mcp</code> (for example <code>https://a1b2-c3d4.ngrok-free.app/mcp</code>). Authentication: <strong>None / No authentication</strong>.</p>
+                        </li>
+                        <li data-motion-stagger>
+                          <h4>Authorize the connection</h4>
+                          <p>Complete any on-screen authorization checks. Gemini verifies connectivity with your local server.</p>
+                        </li>
+                        <li data-motion-stagger>
+                          <h4>Trigger tools in chat</h4>
+                          <p>Use <code>@CodeScope</code> (or <code>@YourAppName</code>) to invoke your server tools: <em>“@CodeScope list the directory tree of the project and find where database connections are established.”</em></p>
+                        </li>
+                      </ol>
+                    </div>
+                    <aside class="connect-card" aria-label="Example Gemini connector settings" data-motion-reveal>
+                      <div class="connect-card__head">
+                        <span class="mono-label">Settings → Connected Apps</span>
+                        <h4>Add a custom app / MCP Server</h4>
+                      </div>
+                      <div class="connect-card__body">
+                        <div class="connect-field">
+                          <span class="connect-field__label">App / Server Name</span>
+                          <code class="connect-field__value">CodeScope MCP</code>
+                        </div>
+                        <div class="connect-field">
+                          <span class="connect-field__label">MCP Server URL</span>
+                          <code class="connect-field__value">https://a1b2-c3d4.ngrok-free.app/mcp</code>
+                        </div>
+                        <div class="connect-field connect-field--auth">
+                          <span class="connect-field__label">Authentication</span>
+                          <strong class="connect-field__value">None / No authentication</strong>
+                          <span class="tag tag--signal">Keep this</span>
+                        </div>
+                      </div>
+                      <div class="connect-card__foot"><span>In chat: @CodeScope</span><svg class="icon" aria-hidden="true"><use href="#i-arrow-right"/></svg><span>triggers tools</span></div>
+                    </aside>
+                  </div>
+                </div>
+              </div>
+            </section>
+
+            <section class="doc-block" id="guide-prompts" data-doc-section>
+              <h3>Recommended chat prompts &amp; usage patterns</h3>
+              <p>When interacting with CodeScope MCP from Claude, ChatGPT, or Gemini, follow this phased approach for maximum token efficiency.</p>
+              <div class="prompt-grid">
+                <article class="prompt-card" data-motion-reveal>
+                  <span class="prompt-card__label">Phase 01</span>
+                  <h4>High-level exploration</h4>
+                  <p>Ask the model to inspect structure without loading full files.</p>
+                  <div class="code code--compact" data-code>
+                    <div class="code__head">
+                      <span class="code__lang">prompt</span>
+                      <button class="copy-btn" type="button" data-copy><svg class="icon icon--copy" aria-hidden="true"><use href="#i-copy"/></svg><svg class="icon icon--done" aria-hidden="true"><use href="#i-check"/></svg><span class="copy-btn__label">Copy</span></button>
+                    </div>
+                    <pre tabindex="0"><code>Use CodeScope to list the directory tree for project_path="." with max_depth=2.</code></pre>
+                  </div>
+                </article>
+                <article class="prompt-card" data-motion-reveal data-motion-delay="0.06">
+                  <span class="prompt-card__label">Phase 02</span>
+                  <h4>Targeted search</h4>
+                  <p>Find relevant code snippets using content search or regex.</p>
+                  <div class="code code--compact" data-code>
+                    <div class="code__head">
+                      <span class="code__lang">prompt</span>
+                      <button class="copy-btn" type="button" data-copy><svg class="icon icon--copy" aria-hidden="true"><use href="#i-copy"/></svg><svg class="icon icon--done" aria-hidden="true"><use href="#i-check"/></svg><span class="copy-btn__label">Copy</span></button>
+                    </div>
+                    <pre tabindex="0"><code>Search for the pattern "def get_db" across Python files using search_files.</code></pre>
+                  </div>
+                </article>
+                <article class="prompt-card" data-motion-reveal data-motion-delay="0.12">
+                  <span class="prompt-card__label">Phase 03</span>
+                  <h4>Paginated reading</h4>
+                  <p>Read only the lines necessary to understand or debug.</p>
+                  <div class="code code--compact" data-code>
+                    <div class="code__head">
+                      <span class="code__lang">prompt</span>
+                      <button class="copy-btn" type="button" data-copy><svg class="icon icon--copy" aria-hidden="true"><use href="#i-copy"/></svg><svg class="icon icon--done" aria-hidden="true"><use href="#i-check"/></svg><span class="copy-btn__label">Copy</span></button>
+                    </div>
+                    <pre tabindex="0"><code>Read lines 1 to 60 of services/database.py using read_file with offset=0 and limit=60.</code></pre>
+                  </div>
+                </article>
+                <article class="prompt-card" data-motion-reveal data-motion-delay="0.18">
+                  <span class="prompt-card__label">Phase 04</span>
+                  <h4>Precision editing</h4>
+                  <p>If write tools are enabled, provide structured edits without rewriting entire files.</p>
+                  <div class="code code--compact" data-code>
+                    <div class="code__head">
+                      <span class="code__lang">prompt</span>
+                      <button class="copy-btn" type="button" data-copy><svg class="icon icon--copy" aria-hidden="true"><use href="#i-copy"/></svg><svg class="icon icon--done" aria-hidden="true"><use href="#i-check"/></svg><span class="copy-btn__label">Copy</span></button>
+                    </div>
+                    <pre tabindex="0"><code>Use edit_file or replace_in_files to update the timeout parameter in config.py.</code></pre>
+                  </div>
+                </article>
+              </div>
+            </section>
+
+            <section class="doc-block" id="guide-rule" data-doc-section>
+              <h3>A conversational tool execution rule</h3>
+              <p>When using CodeScope MCP with cloud chat models, the AI can eagerly execute multi-step tasks — creating a branch, writing files, and committing — all in a single turn without pausing. Add this <strong>Tool Execution Rule</strong> to your Custom Instructions for complete oversight without typing terminal PIN codes.</p>
+              <p>Where to put it: in ChatGPT under <strong>Settings → Personalization → Custom Instructions</strong>; in Claude or Gemini under <strong>Project or System Instructions</strong>.</p>
+              <div class="code" data-code>
+                <div class="code__head">
+                  <span class="code__lang">custom instructions</span>
+                  <button class="copy-btn" type="button" data-copy><svg class="icon icon--copy" aria-hidden="true"><use href="#i-copy"/></svg><svg class="icon icon--done" aria-hidden="true"><use href="#i-check"/></svg><span class="copy-btn__label">Copy</span></button>
+                </div>
+                <pre tabindex="0"><code>RULES:
+1. One step at a time (never batch tools; this workflow is an outline, NOT pre-approval).
+2. Before every branch, write, commit, or merge: stop and show a 2-3 line summary.
+3. Do not call any modifying tool until I explicitly approve that specific step.
+4. Freely allowed: Read and inspect tools (git_status, git_diff, git_log, git_branch_list, read_file, search_files, list_directory_tree) run immediately without asking.</code></pre>
+              </div>
+              <div class="rule-tips">
+                <p class="mono-label">Customize the rule</p>
+                <ul class="tip-list">
+                  <li><strong>Want the AI to ask before running tests or builds?</strong> Add verification tools (<code>run_check</code>, <code>run_all_checks</code>) to Rule 2.</li>
+                  <li><strong>Want certain tools to run automatically without asking?</strong> Move modifying tools such as <code>git_branch_create</code> into Rule 4.</li>
+                  <li><strong>Want strict approval for sensitive file reads or searches?</strong> Remove them from Rule 4 and add them to Rule 2.</li>
+                </ul>
+              </div>
+            </section>
+
+            <section class="doc-block" id="guide-security" data-doc-section>
+              <h3>Security checklist for remote chat LLMs</h3>
+              <p>Connecting a remote cloud LLM to your local machine requires strict safeguards. CodeScope enforces these by default:</p>
+              <div class="check-grid">
+                <article class="check-card" data-motion-reveal>
+                  <span class="check-card__icon" aria-hidden="true"><svg class="icon"><use href="#i-shield"/></svg></span>
+                  <h4>Path allowlist boundary</h4>
+                  <code class="check-card__setting">ALLOWED_PROJECT_ROOTS</code>
+                  <p>The LLM can <strong>never</strong> access files outside the folders declared in your <code>.env</code> (for example <code>C:\MyProject</code> or <code>/Users/alice/projects</code>). Attempts to reach <code>C:\Windows</code> or <code>/etc</code> return an immediate security refusal.</p>
+                </article>
+                <article class="check-card" data-motion-reveal data-motion-delay="0.05">
+                  <span class="check-card__icon" aria-hidden="true"><svg class="icon"><use href="#i-edit"/></svg></span>
+                  <h4>Explicit write opt-in</h4>
+                  <code class="check-card__setting">ENABLE_WRITE_TOOLS=false</code>
+                  <p>Keep write tools disabled if you only want the chat LLM to explore and read code without modifying files.</p>
+                </article>
+                <article class="check-card" data-motion-reveal data-motion-delay="0.1">
+                  <span class="check-card__icon" aria-hidden="true"><svg class="icon"><use href="#i-layers"/></svg></span>
+                  <h4>Token &amp; size caps</h4>
+                  <code class="check-card__setting">MAX_LINES_PER_READ · MAX_WRITE_SIZE_BYTES</code>
+                  <p>These caps protect both your context budget and local disk integrity against runaway LLM loops.</p>
+                </article>
+                <article class="check-card" data-motion-reveal data-motion-delay="0.15">
+                  <span class="check-card__icon" aria-hidden="true"><svg class="icon"><use href="#i-terminal"/></svg></span>
+                  <h4>Terminate the tunnel when finished</h4>
+                  <code class="check-card__setting">Ctrl + C</code>
+                  <p>When your chat session is complete, press <code>Ctrl+C</code> in the ngrok terminal window to close public exposure immediately.</p>
+                </article>
+              </div>
+            </section>
+
+            <section class="doc-block" id="guide-fixes" data-doc-section>
+              <h3>Troubleshooting remote connections</h3>
+              <div class="fix-grid">
+                <article class="fix-card" data-motion-reveal>
+                  <span class="tag tag--signal">404 Not Found</span>
+                  <h4>Connector rejects the URL</h4>
+                  <dl>
+                    <div><dt>Cause</dt><dd>The <code>/mcp</code> route was omitted from the URL.</dd></div>
+                    <div><dt>Solution</dt><dd>Change <code>https://xxxx.ngrok-free.app</code> to <code>https://xxxx.ngrok-free.app/mcp</code>.</dd></div>
+                  </dl>
+                </article>
+                <article class="fix-card" data-motion-reveal data-motion-delay="0.06">
+                  <span class="tag tag--signal">Timeout</span>
+                  <h4>Connection timeout / network error</h4>
+                  <dl>
+                    <div><dt>Cause</dt><dd>Either <code>python main.py</code> or the <code>ngrok http 8000</code> tunnel stopped running.</dd></div>
+                    <div><dt>Solution</dt><dd>Verify both processes are active. Open <code>https://xxxx.ngrok-free.app/mcp</code> in your browser — it should respond (POST method required for MCP transport).</dd></div>
+                  </dl>
+                </article>
+                <article class="fix-card" data-motion-reveal data-motion-delay="0.12">
+                  <span class="tag tag--signal">Plan access</span>
+                  <h4>“Custom connector not supported on current plan”</h4>
+                  <dl>
+                    <div><dt>Cause</dt><dd>Some providers (for example Anthropic Claude) may require eligible subscriptions or specific rollout access for custom remote connectors.</dd></div>
+                    <div><dt>Solution</dt><dd>Ensure your account has custom connector access enabled in Settings.</dd></div>
+                  </dl>
+                </article>
+              </div>
+            </section>
+
+            <div class="doc-related">
+              <span class="mono-label">Related documentation</span>
+              <div class="doc-related__links">
+                <a href="#setup"><span>Getting started</span><svg class="icon" aria-hidden="true"><use href="#i-arrow-right"/></svg></a>
+                <a href="#troubleshooting"><span>Troubleshooting: “Error in message stream”</span><svg class="icon" aria-hidden="true"><use href="#i-arrow-right"/></svg></a>
+                <a href="#sizing"><span>Configuration sizing reference</span><svg class="icon" aria-hidden="true"><use href="#i-arrow-right"/></svg></a>
+                <a href="#security"><span>Security &amp; constraints</span><svg class="icon" aria-hidden="true"><use href="#i-arrow-right"/></svg></a>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section section--tint docs docs--trouble" id="troubleshooting" aria-labelledby="trouble-title">
+      <div class="container">
+        <header class="docs__header" data-reveal>
+          <div class="docs__kicker">
+            <p class="eyebrow eyebrow--signal">Troubleshooting</p>
+            <span class="tag tag--signal">Error in message stream</span>
+          </div>
+          <h2 id="trouble-title">Error in message stream.</h2>
+          <p class="lead">If you encounter an “Error in message stream” while using CodeScope MCP with cloud chat LLMs — especially when asking an assistant to make changes across multiple files or read large directories — the server may still be running normally.</p>
+          <p class="docs__note"><svg class="icon" aria-hidden="true"><use href="#i-info"/></svg>The MCP server terminal may keep showing <code>200 OK</code> or <code>202 Accepted</code> even when the AI client fails to receive or parse a complete message stream.</p>
+        </header>
+
+        <div class="docs__grid">
+          <aside class="docs__toc" aria-label="Troubleshooting contents">
+            <p class="mono-label">On this page</p>
+            <nav class="toc-nav" data-toc aria-label="Troubleshooting sections">
+              <a href="#trouble-causes" class="is-active">Why it happens</a>
+              <a href="#trouble-prevention">Recommended approach</a>
+              <a href="#trouble-rule">Execution rule</a>
+              <a href="#trouble-checklist">Diagnostic checklist</a>
+              <a href="#trouble-ai">AI IDE prompt</a>
+            </nav>
+          </aside>
+
+          <div class="docs__body">
+            <section class="doc-block" id="trouble-causes" data-doc-section>
+              <h3>Why can this happen?</h3>
+              <p>Possible causes include:</p>
+              <div class="cause-grid">
+                <article class="cause-card" data-motion-reveal>
+                  <span class="cause-card__icon" aria-hidden="true"><svg class="icon"><use href="#i-layers"/></svg></span>
+                  <h4>Large operations</h4>
+                  <p>Requesting extensive changes across many files in a single prompt can produce oversized tool outputs, long payloads, or excessive consecutive tool calls.</p>
+                </article>
+                <article class="cause-card" data-motion-reveal data-motion-delay="0.04">
+                  <span class="cause-card__icon" aria-hidden="true"><svg class="icon"><use href="#i-file"/></svg></span>
+                  <h4>Response size overflow</h4>
+                  <p>Reading entire files or generating large Git diffs can produce responses that exceed client-side buffer limits or streaming chunk sizes.</p>
+                </article>
+                <article class="cause-card" data-motion-reveal data-motion-delay="0.08">
+                  <span class="cause-card__icon" aria-hidden="true"><svg class="icon"><use href="#i-lock"/></svg></span>
+                  <h4>Environment limits reached</h4>
+                  <p>Configured safety thresholds such as <code>MAX_WRITE_SIZE_BYTES</code>, <code>MAX_EDITS_PER_CALL</code>, and <code>MAX_DIFF_CHARS</code> reject operations when exceeded — and some clients interpret the rejection as a stream interruption.</p>
+                </article>
+                <article class="cause-card" data-motion-reveal data-motion-delay="0.12">
+                  <span class="cause-card__icon" aria-hidden="true"><svg class="icon"><use href="#i-clock"/></svg></span>
+                  <h4>Timeouts or connection interruptions</h4>
+                  <p>Long-running operations, client disconnects, or interruptions in the HTTP streaming connection — especially over reverse proxies or tunnels like ngrok — can sever the stream before delivery completes.</p>
+                </article>
+                <article class="cause-card" data-motion-reveal data-motion-delay="0.16">
+                  <span class="cause-card__icon" aria-hidden="true"><svg class="icon"><use href="#i-terminal"/></svg></span>
+                  <h4>Unhandled tool errors</h4>
+                  <p>Exceptions during file operations, JSON-RPC response serialization, or tool execution can terminate the stream unexpectedly.</p>
+                </article>
+                <article class="cause-card" data-motion-reveal data-motion-delay="0.2">
+                  <span class="cause-card__icon" aria-hidden="true"><svg class="icon"><use href="#i-replace"/></svg></span>
+                  <h4>Concurrent requests</h4>
+                  <p>Multiple simultaneous requests from the same client session can overlap file operations or compete for process execution locks.</p>
+                </article>
+              </div>
+              <div class="callout callout--info" data-motion-reveal>
+                <svg class="icon callout__icon" aria-hidden="true"><use href="#i-info"/></svg>
+                <div>
+                  <p class="callout__title">These are potential root causes</p>
+                  <p>They are not a single definitive diagnosis. Identify the actual cause from your server console logs and diagnostic output.</p>
+                </div>
+              </div>
+            </section>
+
+            <section class="doc-block" id="trouble-prevention" data-doc-section>
+              <h3>Recommended approach</h3>
+              <p>To reduce the likelihood of stream errors when working on large features or codebases:</p>
+              <ol class="prevention-list" data-motion-reveal>
+                <li>
+                  <h4>Divide the task into smaller phases</h4>
+                  <p>Ask the AI to inspect the existing implementation, prepare a plan, and implement one logical group of changes at a time.</p>
+                </li>
+                <li>
+                  <h4>Prefer targeted edits</h4>
+                  <p>Modify only the relevant sections of existing files using <code>edit_file</code> instead of rewriting entire files with <code>write_file</code>.</p>
+                </li>
+                <li>
+                  <h4>Read selectively</h4>
+                  <p>Use pagination (<code>offset</code> and <code>limit</code> in <code>read_file</code>) rather than requesting entire multi-thousand-line files.</p>
+                </li>
+                <li>
+                  <h4>Keep individual operations within configured limits</h4>
+                  <p>Follow the safety limits defined in <code>.env</code>. Do not arbitrarily raise limits without understanding why an operation is failing.</p>
+                </li>
+                <li>
+                  <h4>Review changes incrementally</h4>
+                  <p>Inspect the Git diff (<code>git_diff</code>) and status (<code>git_status</code>) between implementation phases.</p>
+                </li>
+                <li>
+                  <h4>Investigate the stream itself</h4>
+                  <p>If the error persists, examine the <code>/mcp</code> endpoint logs, exception handlers in <code>utils/error_handler.py</code>, ngrok web inspection (<code>http://127.0.0.1:4040</code>), and proxy timeouts.</p>
+                </li>
+              </ol>
+            </section>
+
+            <section class="doc-block" id="trouble-rule" data-doc-section>
+              <h3>Prevent unintended multi-tool batches</h3>
+              <p>A common trigger for “Error in message stream” is the LLM attempting to chain multiple large tool executions in a single turn — for example, creating a branch, writing multiple files, and committing at once. This overloads the stream buffer and prevents the human from reviewing changes.</p>
+              <p>To enforce single-step execution, add this rule to your chat prompt or Custom Instructions:</p>
+              <div class="code" data-code>
+                <div class="code__head">
+                  <span class="code__lang">custom instructions</span>
+                  <button class="copy-btn" type="button" data-copy><svg class="icon icon--copy" aria-hidden="true"><use href="#i-copy"/></svg><svg class="icon icon--done" aria-hidden="true"><use href="#i-check"/></svg><span class="copy-btn__label">Copy</span></button>
+                </div>
+                <pre tabindex="0"><code>RULES:
+1. One step at a time (never batch tools; this workflow is an outline, NOT pre-approval).
+2. Before every branch, write, commit, or merge: stop and show a 2-3 line summary.
+3. Do not call any modifying tool until I explicitly approve that specific step.
+4. Freely allowed: Read and inspect tools (git_status, git_diff, git_log, git_branch_list, read_file, search_files, list_directory_tree) run immediately without asking.</code></pre>
+              </div>
+              <div class="rule-tips">
+                <p class="mono-label">Customize the prompt</p>
+                <ul class="tip-list">
+                  <li><strong>Want the AI to ask before running tests or builds?</strong> Add verification tools (<code>run_check</code>, <code>run_all_checks</code>) to Rule 2.</li>
+                  <li><strong>Want certain tools to run automatically without asking?</strong> Move modifying tools such as <code>git_branch_create</code> into Rule 4.</li>
+                  <li><strong>Want strict approval for sensitive file reads or searches?</strong> Remove them from Rule 4 and add them to Rule 2.</li>
+                </ul>
+              </div>
+            </section>
+
+            <section class="doc-block" id="trouble-checklist" data-doc-section>
+              <h3>Step-by-step diagnostic checklist</h3>
+              <section class="table-wrap" tabindex="0" aria-label="Diagnostic checklist table">
+                <table class="data-table table--stack">
+                  <caption class="sr-only">Diagnostic checklist for message stream errors</caption>
+                  <thead>
+                    <tr>
+                      <th scope="col">Step</th>
+                      <th scope="col">What to check</th>
+                      <th scope="col">Action</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <td data-label="Step"><strong>1. Server console</strong></td>
+                      <td data-label="What to check">Inspect the terminal running <code>python main.py</code>.</td>
+                      <td data-label="Action">Look for <code>[WARNING]</code> or <code>[ERROR]</code> logs. Check whether a tool was rejected or raised an unhandled exception.</td>
+                    </tr>
+                    <tr>
+                      <td data-label="Step"><strong>2. ngrok web inspector</strong></td>
+                      <td data-label="What to check">Open <code>http://127.0.0.1:4040</code> in your browser.</td>
+                      <td data-label="Action">Inspect the exact HTTP request and response payloads, status codes, and payload sizes sent over the tunnel.</td>
+                    </tr>
+                    <tr>
+                      <td data-label="Step"><strong>3. Chunk / payload size</strong></td>
+                      <td data-label="What to check">Response length in characters.</td>
+                      <td data-label="Action">If diffs or file reads exceed ~100 KB, use pagination or restrict the file path.</td>
+                    </tr>
+                    <tr>
+                      <td data-label="Step"><strong>4. Tunnel stability</strong></td>
+                      <td data-label="What to check">ngrok session health.</td>
+                      <td data-label="Action">Verify ngrok has not expired or reconnected with a new public URL.</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </section>
+            </section>
+
+            <section class="doc-block" id="trouble-ai" data-doc-section>
+              <h3>Investigate the error with an AI IDE</h3>
+              <p>If the problem persists, paste the diagnostic prompt below into an AI IDE (such as Antigravity or Cursor). Ask it to inspect your local server logs and source code for evidence before modifying any settings:</p>
+              <div class="code" data-code>
+                <div class="code__head">
+                  <span class="code__lang">diagnostic prompt</span>
+                  <button class="copy-btn" type="button" data-copy><svg class="icon icon--copy" aria-hidden="true"><use href="#i-copy"/></svg><svg class="icon icon--done" aria-hidden="true"><use href="#i-check"/></svg><span class="copy-btn__label">Copy</span></button>
+                </div>
+                <pre tabindex="0"><code>I am encountering an "Error in message stream" issue when using CodeScope MCP with my remote chat client.
+
+Please inspect:
+1. The recent server logs and console output in `utils/logger.py` and `utils/error_handler.py`.
+2. The endpoint configuration in `server.py` and `main.py`.
+3. Relevant limits in `config.py` and `.env` (`MAX_DIFF_CHARS`, `MAX_WRITE_SIZE_BYTES`, `GIT_MAX_DIFF_LINES`).
+
+Identify the likely cause with evidence from the codebase and logs, and recommend specific fixes before modifying any files. Do not disable security boundaries or simply raise limits to suppress the error.</code></pre>
+              </div>
+            </section>
+
+            <div class="doc-related">
+              <span class="mono-label">Related documentation</span>
+              <div class="doc-related__links">
+                <a href="#setup"><span>Getting started</span><svg class="icon" aria-hidden="true"><use href="#i-arrow-right"/></svg></a>
+                <a href="#guide"><span>Remote connectors guide</span><svg class="icon" aria-hidden="true"><use href="#i-arrow-right"/></svg></a>
+                <a href="#security"><span>Security &amp; constraints</span><svg class="icon" aria-hidden="true"><use href="#i-arrow-right"/></svg></a>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section section--surface trust" id="security" aria-labelledby="trust-title">
+      <div class="container">
+        <div class="trust-grid">
+          <div class="trust__security">
+            <div class="section-head" data-reveal>
+              <p class="eyebrow">Security &amp; constraints</p>
+              <h2 id="trust-title">Allowlisted by default.<br><span class="text-muted">Fail-closed by design.</span></h2>
+              <p class="lead">A remote cloud LLM touches your local machine only through boundaries CodeScope enforces on every call — reads and writes alike.</p>
+            </div>
+            <ul class="shield-list" data-reveal="stagger">
+              <li class="shield-item">
+                <span class="shield-item__icon" aria-hidden="true"><svg class="icon"><use href="#i-shield"/></svg></span>
+                <div>
+                  <h3>Fail-closed read &amp; write allowlists</h3>
+                  <p>File operations are strictly bounded by <code>READ_ALLOWED_ROOTS</code> and <code>WRITE_ALLOWED_ROOTS</code> (or the centralized <code>ALLOWED_PROJECT_ROOTS</code>). Requests to unauthorized roots, sibling directories, or raw drive/filesystem roots (<code>C:\</code>, <code>/</code>) are refused.</p>
+                </div>
+              </li>
+              <li class="shield-item">
+                <span class="shield-item__icon" aria-hidden="true"><svg class="icon"><use href="#i-lock"/></svg></span>
+                <div>
+                  <h3>Protected path shield</h3>
+                  <p><code>.git/</code>, <code>.env</code>, private keys (<code>*.pem</code>, <code>*.key</code>, <code>id_rsa*</code>), and the immutable <code>.codescope.toml</code> verification config are protected from being read, written, or modified.</p>
+                </div>
+              </li>
+              <li class="shield-item">
+                <span class="shield-item__icon" aria-hidden="true"><svg class="icon"><use href="#i-link"/></svg></span>
+                <div>
+                  <h3>Strict path containment</h3>
+                  <p>All relative paths resolve against the provided <code>project_path</code>. Attempts to escape the directory via <code>../</code> or absolute path jumps raise security exceptions.</p>
+                </div>
+              </li>
+              <li class="shield-item">
+                <span class="shield-item__icon" aria-hidden="true"><svg class="icon"><use href="#i-alert"/></svg></span>
+                <div>
+                  <h3>Symlink refusal</h3>
+                  <p>Rejects symlinks by default (<code>ALLOW_SYMLINKS=false</code>) to prevent filesystem traversal through aliased paths.</p>
+                </div>
+              </li>
+              <li class="shield-item">
+                <span class="shield-item__icon" aria-hidden="true"><svg class="icon"><use href="#i-eye"/></svg></span>
+                <div>
+                  <h3>Binary content guard</h3>
+                  <p>Detects binary content to avoid corrupting text files or dumping raw bytes into prompts.</p>
+                </div>
+              </li>
+              <li class="shield-item">
+                <span class="shield-item__icon" aria-hidden="true"><svg class="icon"><use href="#i-replace"/></svg></span>
+                <div>
+                  <h3>Style preservation &amp; atomic writes</h3>
+                  <p>Preserves original line endings (CRLF/LF), BOM, and encodings. Updates are written via temporary files to avoid partial file corruption.</p>
+                </div>
+              </li>
+            </ul>
+          </div>
+
+          <aside class="trust__side" aria-label="Cross-platform notes and test suite">
+            <div class="platform-card" data-motion-reveal>
+              <p class="mono-label">Cross-platform</p>
+              <h3>One server. macOS, Linux &amp; Windows.</h3>
+              <p>Runs natively on macOS (Apple Silicon and Intel), Linux, and Windows. Built on FastMCP, Pydantic v2, pathspec, python-dotenv, and chardet — none of which carry Windows-specific bindings. Internal tool paths normalize to POSIX forward slashes, and <code>.env</code> delimiters adapt to your OS via Python’s <code>os.pathsep</code>.</p>
+              <ul class="os-list">
+                <li><span>macOS / Linux</span><code>ALLOWED_PROJECT_ROOTS=/Users/alice/repo1:/opt/repo2</code></li>
+                <li><span>Windows</span><code>ALLOWED_PROJECT_ROOTS=C:\repo1;D:\repo2</code></li>
+                <li><span>Any OS</span><code>ALLOWED_PROJECT_ROOTS=path1,path2</code></li>
+              </ul>
+              <p class="platform-card__note">Also: POSIX permission preservation, macOS <code>.DS_Store</code> filtering, and inode-verified case-only renames on APFS and NTFS.</p>
+            </div>
+
+            <div class="test-card" data-motion-reveal data-motion-delay="0.08">
+              <p class="mono-label">Test suite</p>
+              <div class="code" data-code>
+                <div class="code__head">
+                  <span class="code__lang">bash</span>
+                  <button class="copy-btn" type="button" data-copy><svg class="icon icon--copy" aria-hidden="true"><use href="#i-copy"/></svg><svg class="icon icon--done" aria-hidden="true"><use href="#i-check"/></svg><span class="copy-btn__label">Copy</span></button>
+                </div>
+                <pre tabindex="0"><code>python -m pytest -q</code></pre>
+              </div>
+              <p>A full pytest suite covering path security, ignore managers, tree building, search, reading services, and write/edit/file operations.</p>
+            </div>
+          </aside>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container">
+      <div class="footer-cta">
+        <div class="footer-cta__copy" data-reveal>
+          <p class="eyebrow eyebrow--inverse">Start scoping</p>
+          <h2>Point your cloud chat<br>at your local code<span class="text-signal">.</span></h2>
+          <p class="lead lead--inverse">Run CodeScope MCP locally, expose it with ngrok, and connect Claude, ChatGPT, or Gemini over Streamable HTTP.</p>
+          <div class="footer-cta__actions">
+            <a class="btn btn--paper btn--lg" href="https://github.com/Manthan29-code/CodeScope-MCP" target="_blank" rel="noopener noreferrer">
+              Read the README
+              <svg class="icon" aria-hidden="true"><use href="#i-arrow-up-right"/></svg>
+            </a>
+            <a class="btn btn--outline-inverse btn--lg" href="#setup">
+              Open the setup guide
+              <svg class="icon" aria-hidden="true"><use href="#i-arrow-right"/></svg>
+            </a>
+          </div>
+        </div>
+        <div class="footer-cta__mark" aria-hidden="true">
+          <svg class="footer-cta__reticle" viewBox="0 0 240 240" data-reticle>
+            <circle cx="120" cy="120" r="96" fill="none" stroke="currentColor" stroke-opacity=".22" stroke-width="1"/>
+            <circle cx="120" cy="120" r="62" fill="none" stroke="currentColor" stroke-opacity=".42" stroke-width="1" stroke-dasharray="3 7"/>
+            <circle cx="120" cy="120" r="28" fill="none" stroke="var(--cobalt)" stroke-width="2"/>
+            <path d="M120 6v44M120 190v44M6 120h44M190 120h44" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+            <circle cx="120" cy="120" r="6" fill="var(--signal)"/>
+          </svg>
+        </div>
+      </div>
+
+      <div class="footer-main">
+        <div class="footer-brand">
+          <a class="brand brand--footer" href="#top" aria-label="CodeScope MCP — back to top">
+            <svg class="brand__mark" viewBox="0 0 32 32" aria-hidden="true">
+              <rect x="1" y="1" width="30" height="30" rx="8" fill="currentColor"/>
+              <circle cx="16" cy="16" r="6.5" fill="none" stroke="var(--ink)" stroke-width="1.8"/>
+              <path d="M16 6v4.5M16 21.5V26M6 16h4.5M21.5 16H26" stroke="var(--ink)" stroke-width="1.8" stroke-linecap="round"/>
+              <circle cx="16" cy="16" r="1.8" fill="var(--signal)"/>
+            </svg>
+            <span class="brand__name">CodeScope<span class="brand__suffix">MCP</span></span>
+          </a>
+          <p>Token-optimized codebase context MCP server built for cloud chat LLMs — Claude, ChatGPT, and Google Gemini.</p>
+          <span class="tag tag--inverse">MIT License</span>
+        </div>
+        <div class="footer-cols">
+          <div class="footer-col">
+            <p class="mono-label">Product</p>
+            <nav aria-label="Product">
+              <a href="#overview">Overview</a>
+              <a href="#tools">Core tools</a>
+              <a href="#architecture">Architecture</a>
+            </nav>
+          </div>
+          <div class="footer-col">
+            <p class="mono-label">Setup</p>
+            <nav aria-label="Setup">
+              <a href="#setup">Getting started</a>
+              <a href="#sizing">Sizing reference</a>
+              <a href="#security">Security</a>
+            </nav>
+          </div>
+          <div class="footer-col">
+            <p class="mono-label">Docs</p>
+            <nav aria-label="Docs">
+              <a href="#demo">Demo</a>
+              <a href="#guide">Remote connectors guide</a>
+              <a href="#troubleshooting">Troubleshooting</a>
+            </nav>
+          </div>
+          <div class="footer-col">
+            <p class="mono-label">Project</p>
+            <nav aria-label="Project">
+              <a href="https://github.com/Manthan29-code/CodeScope-MCP" target="_blank" rel="noopener noreferrer">GitHub <svg class="icon" aria-hidden="true"><use href="#i-arrow-up-right"/></svg></a>
+              <a href="https://github.com/Manthan29-code/CodeScope-MCP" target="_blank" rel="noopener noreferrer">README</a>
+              <a href="https://github.com/Manthan29-code/CodeScope-MCP" target="_blank" rel="noopener noreferrer">License</a>
+            </nav>
+          </div>
+        </div>
+      </div>
+
+      <div class="footer-bottom">
+        <p>© 2026 CodeScope MCP</p>
+        <p>Built on FastMCP &amp; Streamable HTTP · MIT License</p>
+      </div>
+    </div>
+  </footer>
+
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>
