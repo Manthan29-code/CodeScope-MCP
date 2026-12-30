@@ -12,21 +12,29 @@ Instead of naively dumping entire folders or overwhelming context windows with g
 
 ---
 
+## 🎬 Demo
+
+▶️ **[Watch Demo Video](assets/X2Twitter.com_6YOPJo5631FILApu_720p.mp4)**
+
+---
+
 ## 📑 Table of Contents
 
+- [Demo](#-demo)
+
 - [What This Is About](#-what-this-is-about)
-- [Target Audience: Built for Cloud Chat LLMs (Not for AI IDEs)](#-target-audience-built-for-cloud-chat-llms-not-for-ai-ides)
 - [Why You Should Use It](#-why-you-should-use-it)
 - [What It Does (Core Tools)](#-what-it-does-core-tools)
-- [Architecture Overview](#-architecture-overview)
-- [System Flow & Layered Discovery](#-system-flow--layered-discovery)
-- [Project Structure](#-project-structure)
 - [Getting Started](#-getting-started)
   - [Prerequisites](#prerequisites)
   - [Installation & Setup](#installation--setup)
   - [Environment Configuration](#environment-configuration)
   - [Configuration & Sizing Guide](CONFIGURATION_GUIDE.md)
   - [Running the Server](#running-the-server)
+- [Architecture Overview](#-architecture-overview)
+- [System Flow & Layered Discovery](#-system-flow--layered-discovery)
+- [Project Structure](#-project-structure)
+- [Target Audience: Built for Cloud Chat LLMs (Not for AI IDEs)](#-target-audience-built-for-cloud-chat-llms-not-for-ai-ides)
 - [Working with Write Tools & AI Prompting](#-working-with-write-tools--ai-prompting)
 - [Automated Verification & .codescope.toml Guide](#-automated-verification--codescopetoml-guide)
 - [Exposing with ngrok (Remote / Cloud Setup)](#-exposing-with-ngrok-remote--cloud-setup)
@@ -42,291 +50,31 @@ Instead of naively dumping entire folders or overwhelming context windows with g
 
 ## 💡 What This Is About
 
-When using AI coding assistants or LLM chat agents over MCP, granting raw filesystem access often leads to:
-1. **Context Window Blowup**: Giant folders like `node_modules/`, `.git/`, `dist/`, or `.venv/` flooding prompt tokens.
-2. **High Token Costs & Slow Responses**: Reading multi-megabyte files or large lock files (`package-lock.json`, `poetry.lock`).
-3. **Binary Corruption**: Unintended dumping of binary or compiled files (`.pyc`, images, `.exe`, `.so`) into text prompts.
-4. **Security Vulnerabilities**: Path traversal attacks (e.g. `../../../../etc/passwd` or accessing sensitive files outside project roots).
-
-**CodeScope MCP** bridges this gap. It provides a standardized MCP server built on **FastMCP** with **Streamable HTTP** that delivers smart, token-efficient, `.gitignore`-aware file reading, fast code/regex search, and metadata analysis.
-
----
-
-## 🎯 Target Audience: Built for Cloud Chat LLMs (Not for AI IDEs)
-
-> [!IMPORTANT]
-> **CodeScope MCP is made strictly for web-based Cloud Chat LLMs (Claude.ai, ChatGPT, and Google Gemini). There is NO point or meaning in using it with AI IDEs (such as Antigravity, Cursor, or Windsurf).**
-
-### Why There Is No Meaning in Using CodeScope MCP with AI IDEs:
-- **AI IDEs (Antigravity, Cursor, Windsurf, Copilot Workspace)**:
-  These applications execute **directly on your host machine**. They already possess native, unrestricted operating system access to your filesystem, integrated terminals, git version control, live file watchers, and direct code editing in the workspace. Configuring an external HTTP MCP server like CodeScope in an AI IDE is **completely redundant and meaningless**, because the IDE already has direct access to read, search, and edit your local files natively.
-- **Cloud Chat LLMs (Claude.ai, ChatGPT Web, Google Gemini Web)**:
-  In sharp contrast, cloud chat web applications run in **remote, isolated data centers with zero access to your local machine**. By default, they are completely incapable of reading local files, searching code, or modifying files on your computer. Developers are normally forced to manually copy-paste snippets back and forth into chat prompts.
-
-**CodeScope MCP is created solely to solve this limitation for Cloud Chat LLMs**:
-By running CodeScope MCP locally on your machine and establishing a secure **ngrok tunnel** (`https://<subdomain>.ngrok-free.app/mcp`), you grant cloud Chat LLMs the ability to explore, read, search, and edit your local project directly from your browser chat window—protected by strict allowlists (`READ_ALLOWED_ROOTS` and `WRITE_ALLOWED_ROOTS`).
+Raw filesystem access for LLMs often causes **context window blowup** (`node_modules/`, `.git/`, `.venv/`), **high token costs** from reading huge lock files, **binary corruption**, and **path traversal risks**.  
+**CodeScope MCP** solves this by acting as a security and context firewall built on **FastMCP** with **Streamable HTTP**.  
+It provides `.gitignore`-aware directory trees, fast regex/content search, pre-read token estimates, and paginated file reading.  
+Sensitive paths (`.env`, `.git`, private keys) and binary files are blocked automatically before entering the LLM prompt.  
+📖 *Full problem breakdown: [FEATURES_AND_TOOLS.md](FEATURES_AND_TOOLS.md#-what-this-is-about)*
 
 ---
 
 ## 🚀 Why You Should Use It
 
-| Feature / Problem | Raw Filesystem Tools | CodeScope MCP |
-| :--- | :--- | :--- |
-| **Context Consumption** | Dumps thousands of irrelevant files | `.gitignore` aware + built-in fallback ignore lists |
-| **File Reading Strategy** | Reads whole files blindly | Line-by-line pagination (`offset`/`limit`) & batch reads |
-| **Search Capabilities** | Slow or nonexistent grep | High-speed content & filename search with pagination |
-| **Binary File Protection** | Crashes or spits corrupted ASCII | Automatic binary detection & safe refusal |
-| **Security Containment** | Risks root escaping | Strict path resolution & traversal protection |
-| **Token Estimation** | None | Real-time token estimates before reading |
-| **Modern Transport** | Stdio or legacy SSE | **Streamable HTTP** (FastMCP 2.x standard) |
+- **`.gitignore` + Fallback Filtering**: Automatically skips dependency folders, caches, and build outputs instead of dumping thousands of irrelevant files.
+- **Line-by-Line Pagination & Batching**: Reads targeted `offset`/`limit` line slices and batches multi-file reads in a single call.
+- **Fast Filtered Search & Token Estimates**: Supports regex/glob search with `has_more` pagination and reports pre-read token estimates.
+- **Strict Security & Binary Protection**: Enforces fail-closed root allowlists, path containment, and automatic binary refusal over **Streamable HTTP**.
+- 📖 *Full comparison table: [FEATURES_AND_TOOLS.md](FEATURES_AND_TOOLS.md#-why-you-should-use-it)*
 
 ---
 
 ## 🛠️ What It Does (Core Tools)
 
-CodeScope provides a progressive, token-conscious toolset for codebase exploration, code search, and safe write operations:
-
-### 📖 Read Tools (Always Available)
-
-#### 1. `list_directory_tree`
-Generates a hierarchical directory tree starting from the project root.
-- **Ignore Filtering**: Filters out `.git`, `node_modules`, `.venv`, `.next`, cache files, and custom `.gitignore` patterns.
-- **Controls**: Supports `max_depth` limits and toggling hidden files (`include_hidden`).
-- **Token Hints**: Supplies file sizes and token estimates per file directly inside the tree nodes.
-
-#### 2. `search_files`
-Performs fast search across file contents or filenames.
-- **Search Modes**: `content` (grep search within file contents) or `filename` (find files by name).
-- **Filters & Regex**: Supports regular expressions (`regex=True` with timeout guard), glob file patterns (e.g. `*.py`, `*.ts`), and case sensitivity.
-- **Pagination**: Includes `offset` and `max_results` (with `has_more` flag) to prevent prompt overflows.
-
-#### 3. `get_file_metadata`
-Inspects file properties without consuming context on the file body.
-- Returns file size in bytes, ISO 8601 last modified timestamp, detected programming language/format, binary status, and rough token estimate.
-
-#### 4. `read_file`
-Safely reads text file contents with built-in safeguards.
-- **Pagination**: Supports 0-indexed line `offset` and `limit` to read chunks of large files.
-- **Content Hash**: Returns `content_hash` (SHA-256) of the entire file, usable as `expected_hash` in subsequent write/edit calls to prevent clobbering concurrent edits.
-- **Safety**: Automatically rejects binary files and enforces maximum file size and line caps.
-
-#### 5. `read_multiple_files`
-Batch file retrieval utility to fetch multiple files in a single MCP tool call.
-- Reduces network round-trips and conversational turns when pulling code references found via search.
-
----
-
-### ✍️ Write & Edit Tools (Opt-in via `ENABLE_WRITE_TOOLS=true`)
-
-Write tools are disabled by default. When enabled, they operate under strict allowlist containment, atomic write safety, style preservation, and staleness verification:
-
-#### 6. `write_file`
-Creates a new file or completely overwrites an existing file.
-- **Safety**: Requires `overwrite=True` to replace an existing file.
-- **Style Preservation**: Overwrites preserve the existing file's encoding, BOM, and line endings (CRLF/LF).
-- **Staleness Check**: Supports `expected_hash` to verify file state before writing.
-- **Dry Run**: Supports `dry_run=True` to preview unified diffs without modifying disk.
-
-#### 7. `edit_file`
-Applies sequential exact-match string replacements to an existing file.
-- **Precise**: Matches exact strings (including indentation and line breaks).
-- **Sequential**: Edits apply in order, each operating on the result of previous edits in memory before atomic disk write.
-- **Safety**: Fails atomically if any `old_string` is not found or ambiguous (unless `replace_all=True`).
-
-#### 8. `delete_file`
-Permanently deletes a single file within the allowed project root.
-- Rejects directories, protected files, and ignored paths.
-
-#### 9. `move_file`
-Moves or renames a single file.
-- Does not overwrite existing destination files (supports Windows case-only renames).
-- Supports `create_parents=True` to create destination directories on demand.
-
-#### 10. `copy_file`
-Copies a single file within the project.
-- Atomic copy via temporary files; does not overwrite existing files.
-
-#### 11. `replace_in_files`
-Safely performs bulk search-and-replace across multiple files.
-- **Workflow**: Preview first with `dry_run=True` (default), then execute with `dry_run=False` and `expected_replacements` set to the previewed count.
-- **Regex & Captures**: Supports regex back-references (e.g. `\1`) or literal string replacement.
-- **Protection**: Excludes binary files, protected paths, and mixed-line-ending files automatically.
-
----
-
-### 🌿 Git Integration Tools (Opt-in via `ENABLE_GIT_TOOLS=true`)
-
-Provides safe Git version control operations directly over MCP:
-- **Read Tools (no approval needed)**:
-  - `git_status`: Inspect current branch, tracking branch, ahead/behind commits, and changed or untracked files.
-  - `git_diff`: View working tree or staged diffs, or diff against a base revision (with line capping).
-  - `git_log`: Review commit history (hash, author, date, message).
-  - `git_show`: Inspect full details and patch for any commit.
-  - `git_branch_list` (aliases: `git_list_branches`, `git_branches`): List local branches and identify the active branch.
-- **Low-Write Tools (requires `ENABLE_WRITE_TOOLS=true`)**:
-  - `git_branch_create` (alias: `git_create_branch`): Create a new branch (optionally checking it out).
-  - `git_switch` (alias: `git_checkout`): Switch between branches (strictly blocked if tracked working tree has uncommitted modifications).
-- **Dangerous Gated Tools (requires human approval)**:
-  - `git_merge`: Merge a branch into the current branch (automatically aborts and rolls back cleanly on merge conflicts).
-  - `git_revert`: Revert a specific commit by creating an inverse commit.
-  - `git_restore`: Discard uncommitted modifications in specified files, resetting them to HEAD.
-  - `git_commit`: Stage changes and create a permanent git commit in the repository. Preserves Human-in-the-Loop Git Integrity: signs commits under your author identity (`user.name`, `user.email`), automatically filters out protected paths (`.env`, keys), and prevents intermediate dirty micro-commits while the AI iterates.
-  - `git_push`: Publish commits from the active branch to a remote repository (e.g. GitHub) using safe, non-force push. Shows outgoing commit preview prior to authorization.
-  - **Recovery Protection**: Dangerous operations save an emergency recovery ref under `refs/codescope/backup/` prior to execution.
-  - **Confirmation Gate**: Layer 2 client elicitation (`ctx.elicit()`) or Layer 3 out-of-band console approval code via `confirm_action(action_id, approval_code)`.
-
----
-
-### 🛡️ Automated Verification Tools (Opt-in via `ENABLE_VERIFICATION_TOOLS=true`)
-
-Enables AI agents to execute pre-approved lint, build, and test checks without permitting arbitrary shell command execution:
-- **`list_checks`**: Discover allowed verification checks defined in `.codescope.toml` or auto-detected from project files (`package.json`, `pyproject.toml`, `Cargo.toml`, `go.mod`).
-- **`run_check`**: Execute a single configured check by name (e.g. `lint`, `test`, or `build`). Returns pass/fail status, duration, and output tail.
-- **`run_all_checks`**: Execute multiple or all configured checks in sequence (supports `stop_on_failure=True`).
-- **Integrated Write Verification**: Write tools (`write_file`, `edit_file`) accept an optional `verify=["lint", "test"]` argument to run checks automatically after changes.
-- **Security**: The LLM can never provide shell strings or raw commands. Check definitions come strictly from `.codescope.toml` (which is protected against AI modification).
-
-
----
-
-## 🏗️ Architecture Overview
-
-The following Mermaid diagram illustrates the internal components and request flow of CodeScope MCP:
-
-```mermaid
-graph TD
-    subgraph ClientLayer ["1. Client & Network Layer"]
-        Client["AI Assistant / LLM Agent<br/>(Claude Desktop, Cursor, Custom Agent)"]
-        Tunnel["ngrok Secure Tunnel<br/>(Public HTTPS URL)"]
-        Client -->|Streamable HTTP / JSON-RPC| Tunnel
-        Tunnel -->|Forward to Local Port 8000| Server["FastMCP Server<br/>(Streamable HTTP Transport)"]
-    end
-
-    subgraph ToolsLayer ["2. MCP Tools Interface"]
-        Server --> T1["list_directory_tree"]
-        Server --> T2["search_files"]
-        Server --> T3["get_file_metadata"]
-        Server --> T4["read_file"]
-        Server --> T5["read_multiple_files"]
-    end
-
-    subgraph ServicesLayer ["3. Services Layer"]
-        T1 --> TreeSvc["TreeService<br/>(tree_service.py)"]
-        T2 --> SearchSvc["SearchService<br/>(search_service.py)"]
-        T3 --> MetaSvc["MetadataService<br/>(metadata_service.py)"]
-        T4 --> ReadSvc["ReadService<br/>(read_service.py)"]
-        T5 --> ReadSvc
-    end
-
-    subgraph CoreLayer ["4. Core Security & Analysis"]
-        TreeSvc & SearchSvc & ReadSvc & MetaSvc --> PathSec["PathSecurity<br/>(Containment & Symlink checks)"]
-        TreeSvc & SearchSvc --> IgnoreMgr["IgnoreManager<br/>(pathspec + Default Fallbacks)"]
-        ReadSvc & MetaSvc --> Classifier["FileClassifier<br/>(Binary check + Language map)"]
-        ReadSvc & MetaSvc & TreeSvc --> TokenEst["TokenEstimator<br/>(Token count calculation)"]
-    end
-
-    subgraph StorageLayer ["5. Local Storage"]
-        PathSec & ReadSvc & SearchSvc --> LocalFS["Local Project Filesystem"]
-    end
-
-    classDef client fill:#3b82f6,stroke:#1d4ed8,stroke-width:2px,color:#fff;
-    classDef tools fill:#10b981,stroke:#047857,stroke-width:2px,color:#fff;
-    classDef services fill:#8b5cf6,stroke:#6d28d9,stroke-width:2px,color:#fff;
-    classDef core fill:#f59e0b,stroke:#b45309,stroke-width:2px,color:#fff;
-    classDef storage fill:#64748b,stroke:#334155,stroke-width:2px,color:#fff;
-
-    class Client,Tunnel,Server client;
-    class T1,T2,T3,T4,T5 tools;
-    class TreeSvc,SearchSvc,MetaSvc,ReadSvc services;
-    class PathSec,IgnoreMgr,Classifier,TokenEst core;
-    class LocalFS storage;
-```
-
----
-
-## 🔄 System Flow & Layered Discovery
-
-To optimize context usage, LLMs interact with CodeScope using a progressive **cheap $\rightarrow$ expensive** workflow:
-
-```mermaid
-sequenceDiagram
-    autonumber
-    actor LLM as LLM Agent
-    participant MCP as CodeScope MCP
-    participant Core as Core Engine
-    participant FS as Local Filesystem
-
-    Note over LLM,FS: Phase 1: Exploration
-    LLM->>MCP: list_directory_tree(project_path, max_depth=2)
-    MCP->>Core: Apply .gitignore & fallback filters
-    Core->>FS: Scan directory structure
-    FS-->>MCP: Directory items
-    MCP-->>LLM: Filtered tree with token estimates
-
-    Note over LLM,FS: Phase 2: Targeted Search
-    LLM->>MCP: search_files(query="def authenticate", search_type="content")
-    MCP->>Core: Grep matching files (skipping ignored)
-    Core->>FS: Scan files
-    FS-->>MCP: Matches with line numbers & snippets
-    MCP-->>LLM: Paginated search results
-
-    Note over LLM,FS: Phase 3: Metadata / Inspection
-    LLM->>MCP: get_file_metadata(file_path="services/auth.py")
-    MCP->>Core: Inspect size, language & tokens
-    MCP-->>LLM: { size: 1420 bytes, tokens: ~350, is_binary: false }
-
-    Note over LLM,FS: Phase 4: Targeted / Paginated Read
-    LLM->>MCP: read_file(file_path="services/auth.py", offset=0, limit=100)
-    MCP->>Core: Validate path security & binary status
-    Core->>FS: Read requested line slice
-    FS-->>MCP: Content slice
-    MCP-->>LLM: Formatted file content with line numbers
-```
-
----
-
-## 📁 Project Structure
-
-```
-CodeScope MCP/
-├── main.py                     # Server entrypoint (loads .env and starts FastMCP)
-├── server.py                   # FastMCP instance & tool registrations
-├── config.py                   # Configuration settings, defaults & ignore patterns
-├── requirements.txt            # Python dependencies
-├── .env.example                # Template for environment variables
-│
-├── core/                       # Core security, classification & parsing logic
-│   ├── path_security.py        # Path resolution, root containment & symlink policy
-│   ├── ignore_manager.py       # .gitignore parsing (pathspec) & fallback ignores
-│   ├── file_classifier.py      # Binary vs text detection & language mapping
-│   └── token_estimator.py      # Token & character count estimation helper
-│
-├── services/                   # Business logic for MCP operations
-│   ├── tree_service.py         # Builds filtered directory hierarchy
-│   ├── search_service.py       # Regex & string search (content & filename)
-│   ├── read_service.py         # Single & batch file reading with pagination
-│   └── metadata_service.py     # File statistics & token inspection
-│
-├── tools/                      # MCP Tool wrapper endpoints
-│   ├── list_directory_tool.py  # list_directory_tree tool
-│   ├── search_files_tool.py    # search_files tool
-│   ├── file_metadata_tool.py   # get_file_metadata tool
-│   ├── read_file_tool.py       # read_file tool
-│   └── read_multiple_files_tool.py # read_multiple_files batch tool
-│
-├── models/                     # Pydantic data schemas & contracts
-│   └── schemas.py              # Input / output request & response models
-│
-├── utils/                      # Utilities & logging
-│   └── logger.py               # Configured standard logger
-│
-└── tests/                      # Pytest unit & integration test suite
-    ├── test_path_security.py
-    ├── test_ignore_manager.py
-    ├── test_tree_service.py
-    ├── test_search_service.py
-    └── test_read_service.py
-```
+- **Read Tools (Always Available)**: `list_directory_tree`, `search_files`, `get_file_metadata`, `read_file`, and `read_multiple_files`.
+- **Write & Edit Tools (`ENABLE_WRITE_TOOLS=true`)**: `write_file`, `edit_file`, `delete_file`, `move_file`, `copy_file`, and `replace_in_files` with atomic writes and hash checks.
+- **Git Integration (`ENABLE_GIT_TOOLS=true`)**: Read-only inspection (`git_status`, `git_diff`, `git_log`, `git_show`, `git_branch_list`), branch switching, and approval-gated `git_commit` / `git_push` / `git_merge`.
+- **Automated Verification (`ENABLE_VERIFICATION_TOOLS=true`)**: Run pre-approved lint, test, and build checks from `.codescope.toml` via `list_checks`, `run_check`, and `run_all_checks`.
+- 📖 *Detailed tool reference: [FEATURES_AND_TOOLS.md](FEATURES_AND_TOOLS.md#-what-it-does-core-tools)*
 
 ---
 
@@ -460,6 +208,46 @@ Copy your public forwarding HTTPS address and append `/mcp` (e.g. `https://<subd
 >   1. **Restart `python main.py`** in your local terminal so the server loads the latest code.
 >   2. In **Claude.ai** (Settings → Connectors) or **ChatGPT** (Settings → Apps), click **Sync / Refresh** (or remove and re-add the connector).
 >   3. Start a **New Chat** so the chat session picks up the refreshed tool list.
+
+---
+
+## 🏗️ Architecture Overview
+
+CodeScope MCP separates transport, MCP tool wrappers, service orchestration, and core security/analysis into four clean layers over Streamable HTTP.  
+Requests flow from the cloud LLM through ngrok and FastMCP into `core/` guards (`PathSecurity`, `IgnoreManager`, `FileClassifier`, `TokenEstimator`) before touching disk.  
+🏛️ *See the full Mermaid architecture diagram in [ARCHITECTURE.md](ARCHITECTURE.md#-architecture-overview).*
+
+---
+
+## 🔄 System Flow & Layered Discovery
+
+LLMs follow a progressive **cheap → expensive** workflow: filtered directory tree → targeted search → metadata/token inspection → paginated line reads.  
+This layered discovery pattern prevents dumping whole files or ignored folders into the context window.  
+🔄 *See the full sequence diagram in [ARCHITECTURE.md](ARCHITECTURE.md#-system-flow--layered-discovery).*
+
+---
+
+## 📁 Project Structure
+
+The codebase is organized into `main.py`/`server.py`/`config.py` at the root, with modular `core/`, `services/`, `tools/`, `models/`, `utils/`, and `tests/` packages.  
+Each MCP tool in `tools/` delegates business logic to `services/` and security/filtering checks to `core/`.  
+📁 *See the full directory tree in [ARCHITECTURE.md](ARCHITECTURE.md#-project-structure).*
+
+---
+
+## 🎯 Target Audience: Built for Cloud Chat LLMs (Not for AI IDEs)
+
+> [!IMPORTANT]
+> **CodeScope MCP is made strictly for web-based Cloud Chat LLMs (Claude.ai, ChatGPT, and Google Gemini). There is NO point or meaning in using it with AI IDEs (such as Antigravity, Cursor, or Windsurf).**
+
+### Why There Is No Meaning in Using CodeScope MCP with AI IDEs:
+- **AI IDEs (Antigravity, Cursor, Windsurf, Copilot Workspace)**:
+  These applications execute **directly on your host machine**. They already possess native, unrestricted operating system access to your filesystem, integrated terminals, git version control, live file watchers, and direct code editing in the workspace. Configuring an external HTTP MCP server like CodeScope in an AI IDE is **completely redundant and meaningless**, because the IDE already has direct access to read, search, and edit your local files natively.
+- **Cloud Chat LLMs (Claude.ai, ChatGPT Web, Google Gemini Web)**:
+  In sharp contrast, cloud chat web applications run in **remote, isolated data centers with zero access to your local machine**. By default, they are completely incapable of reading local files, searching code, or modifying files on your computer. Developers are normally forced to manually copy-paste snippets back and forth into chat prompts.
+
+**CodeScope MCP is created solely to solve this limitation for Cloud Chat LLMs**:
+By running CodeScope MCP locally on your machine and establishing a secure **ngrok tunnel** (`https://<subdomain>.ngrok-free.app/mcp`), you grant cloud Chat LLMs the ability to explore, read, search, and edit your local project directly from your browser chat window—protected by strict allowlists (`READ_ALLOWED_ROOTS` and `WRITE_ALLOWED_ROOTS`).
 
 ---
 
@@ -921,6 +709,8 @@ python -m pytest -q
 
 ## 📚 Documentation & Reference Guides
 
+- 🛠️ [**FEATURES_AND_TOOLS.md**](FEATURES_AND_TOOLS.md): Full problem breakdown, feature comparison table, and complete MCP tool reference.
+- 🏗️ [**ARCHITECTURE.md**](ARCHITECTURE.md): System architecture Mermaid diagram, layered discovery sequence flow, and full directory tree.
 - 📖 [**CONFIGURATION_GUIDE.md**](CONFIGURATION_GUIDE.md): Sizing environment limits and performance profiles for small, medium, and large monorepos.
 - 🌐 [**REMOTE_CONNECTORS_GUIDE.md**](REMOTE_CONNECTORS_GUIDE.md): Complete setup walkthrough for connecting Claude.ai, ChatGPT, and Google Gemini over ngrok.
 - 🩺 [**TROUBLESHOOTING_MESSAGE_STREAM.md**](TROUBLESHOOTING_MESSAGE_STREAM.md): Identifying causes, prevention strategies, and diagnostic steps for *"Error in message stream"*.
